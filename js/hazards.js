@@ -35,7 +35,7 @@
       else if (h.est === 'aviso' && h.t <= 0) {
         h.est = 'cai'; h.t = 0.22; m.ev('raio', { x: h.x, y: W.G });
         for (const q of m.players) if (Math.abs(q.x - h.x) < 34 + 24 * q.s) pega(m, q, 14, 'stun', 0.7, -260);
-        const b = m.ball; if (!b.sp && !b.hid && Math.abs(b.x - h.x) < 52) { b.vy = -760; b.vx += m.rng.range(-220, 220); }
+        const b = m.ball; if (!b.sp && !b.hid && Math.abs(b.x - h.x) < 52) Phys.manda(b, b.vx + m.rng.range(-220, 220), -760);
       } else if (h.est === 'cai' && h.t <= 0) { h.est = 'espera'; h.t = m.rng.range(2.6, 4.4); }
     },
     morcego(m, h, dt) {
@@ -46,7 +46,7 @@
         if (P.pePegando(q)) { const f = P.foot(q); if (hypot(f.x - h.x, f.y - h.y) < 44) { m.ev('espanta', { x: h.x, y: h.y }); return some(); } }
         if (perto(q, h.x, h.y, 14) && pega(m, q, 8, null, 0, -200)) q.vx += h.d * 260;
       }
-      const b = m.ball; if (!b.sp && !b.hid && hypot(b.x - h.x, b.y - h.y) < b.r + 18) { b.vx = h.d * 420; b.vy = -260; m.ev('espanta', { x: h.x, y: h.y }); return some(); }
+      const b = m.ball; if (!b.sp && !b.hid && hypot(b.x - h.x, b.y - h.y) < b.r + 18) { Phys.manda(b, h.d * 420, -260); m.ev('espanta', { x: h.x, y: h.y }); return some(); }
       if (h.x < -60 || h.x > W.W + 60) some();
     },
     espeto(m, h, dt) {
@@ -92,7 +92,7 @@
       if (!b.hid) {
         const c = bate(b, Math.min(b.r, 26)); if (c) {
           b.x += c.nx * c.pen; b.y += c.ny * c.pen; const vn = b.vx * c.nx + b.vy * c.ny;
-          if (b.sp) { const vx = b.vx; b.sp = null; b.r = K.BALL_R; b.vx = -vx * 0.5; b.vy = -260; } else if (vn < 0) { b.vx -= 1.7 * vn * c.nx; b.vy -= 1.7 * vn * c.ny; }
+          if (b.sp) { b.sp = null; b.r = K.BALL_R; Phys.manda(b, -b.vx * 0.5, -260); } else Phys.choque(b, c.nx, c.ny, 0, 0, 0.7, 0.2);
           if (vn < -120) m.ev('trave', { x: b.x, y: b.y, f: -vn });
         }
       }

@@ -26,7 +26,8 @@
       vmax: 285 + 17 * st.speed,
       acc: 3000 + 90 * st.speed,
       jump: 800 + 15 * st.jump,
-      kick: 650 + 46 * st.kick,
+      kick: 620 + 40 * st.kick,
+      efeito: 0.6 + 0.055 * st.power, // quanto a bola gira no chute
       dashV: 720 + 26 * st.dash,
       dashCd: 1.35 - 0.055 * st.dash,
       regen: 4.4 + 0.5 * st.power,
@@ -44,13 +45,13 @@
       nome: o.nome || PJ.CHAR[o.char].curto,
       cpu: !!o.cpu, lvl: o.lvl == null ? 0.5 : o.lvl, enc: !!o.enc, itens,
       resiste: itens.reduce((v, i) => v + ((PJ.ITEM[i] && PJ.ITEM[i].resiste) || 0), 0),
-      pet: o.pet || null, chefe: !!o.chefe, dobro: !!o.dobro, semPoder: !!o.semPoder,
+      pet: o.pet || null, chefe: !!o.chefe, dobro: !!o.dobro, semPoder: !!o.semPoder || !PJ.CHAR[o.char].poder, // gente de time joga só na bola
       s: o.s || 1, s0: o.s || 1,
       x: 0, y: W.G, vx: 0, vy: 0, chao: true, ar: 0, jBuf: 0, pulando: false,
       kT: -1, kHitB: false, kHitP: false, kBuf: 0,
       dT: 0, dCd: 0, dDir: 0, dAr: false,
       energia: o.energia || 0, carga: 0,
-      fx, dizzy: 0, imune: 0, ileso: 0,
+      fx, dizzy: 0, imune: 0, ileso: 0, tToque: -9,
       hp: (o.hp || 1) * k.hp, hpMax: (o.hp || 1) * k.hp,
       inp: semComando(), prev: semComando(),
     };
@@ -133,7 +134,8 @@
     // --- arranque -------------------------------------------------------------
     if (p.dT > 0) p.dT -= dt;
     if (novo('d') && !preso && !semPe && fx.web <= 0 && fx.slow <= 0 && p.dCd <= 0 && !p.dAr) {
-      p.dDir = mx || p.dir; p.dT = 0.15; p.dCd = p.k.dashCd; p.dAr = !p.chao;
+      p.dDir = mx || p.dir; p.dT = 0.154; // 19 passos, longe do limite: o arredondamento da rede não muda a conta
+      p.dCd = p.k.dashCd; p.dAr = !p.chao;
       m.stats[p.side].arranques++;
       m.ev('arranque', { x: p.x, y: p.y, side: p.side, d: p.dDir });
     }
@@ -179,7 +181,7 @@
     if (preso && p.kT > KICK.OFF) p.kT = -1;
 
     // --- poder ------------------------------------------------------------------
-    if (novo('p') && !preso && m.phase === 'play' && p.energia >= 100 && p.carga <= 0 && fx.beast <= 0) {
+    if (novo('p') && !p.semPoder && !preso && m.phase === 'play' && p.energia >= 100 && p.carga <= 0 && fx.beast <= 0) {
       p.energia = 0;
       m.stats[p.side].poderes++;
       const def = PJ.Abilities.defs[PJ.CHAR[p.char].poder];

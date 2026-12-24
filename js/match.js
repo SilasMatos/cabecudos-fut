@@ -11,16 +11,18 @@
   const { lerp } = PJ.U, W = PJ.WORLD, P = PJ.Player, Ball = PJ.Ball, F = P.FX;
 
   const FASES = ['intro', 'saida', 'play', 'gol', 'aviso', 'fim'];
-  const T = { intro: 2.6, saida: 0.8, gol: 1.75, aviso: 1.7, fim: 2.3 };
+  const T = { intro: 2.6, saida: 0.8, gol: 2.7, aviso: 1.7, fim: 2.3 };
   const POS = [340, W.W - 340];
 
   const novasStats = () => ({ chutes: 0, pulos: 0, arranques: 0, poderes: 0, contras: 0, defesas: 0, dano: 0, golsCabeca: 0, golsPoder: 0, golsContraAtaque: 0, golsLonge: 0, golsFim: 0, atras: 0 });
 
   /* cfg: { modo, arena, dur, exigeVencedor, hp, golDano, perigos[], semRelogio,
-   *        sobrevive:{ alvo, proximo(n) }, treino, players:[opts, opts], seed } */
+   *        sobrevive:{ alvo, proximo(n) }, treino, semPoder, players:[opts, opts], seed }
+   * Gente de time não tem golpe especial: se alguém assim estiver em campo, os
+   * dois jogam só na bola, mesmo que o modo não tenha pedido. */
   function create(cfg) {
     const m = {
-      cfg, arena: PJ.ARENA[cfg.arena] || PJ.ARENAS[0], rng: new PJ.RNG(cfg.seed || Math.floor(Math.random() * 1e9) + 1),
+      cfg, semPoder: PJ.semPoder ? PJ.semPoder(cfg) : !!cfg.semPoder, arena: PJ.ARENA[cfg.arena] || PJ.ARENAS[0], rng: new PJ.RNG(cfg.seed || Math.floor(Math.random() * 1e9) + 1),
       t: 0, tick: 0, phase: 'intro', pt: 0, travado: true, hitstop: 0,
       clock: cfg.dur || 60,                       // RN-004: 60 segundos
       sudden: false, suddenT: 0, score: [0, 0], vento: 0,
@@ -29,7 +31,7 @@
       gol: null, aviso: null, result: null, acabou: false, surv: null,
     };
     m.ev = (e, d) => { m.events.push(Object.assign({ e }, d)); };
-    m.players = [0, 1].map((s) => novoJogador(cfg.players[s], s)); // RN-001: dois personagens
+    m.players = [0, 1].map((s) => novoJogador(cfg.players[s], s, m.semPoder)); // RN-001: dois personagens
     m.hazards = PJ.Hazards.create(m, cfg.perigos);
     if (cfg.sobrevive) m.surv = { vidas: 3 + Math.floor(m.players[0].stats.survival / 2), sofridos: 0, derrubados: 0, nele: 0 };
     posiciona(m, 0);
@@ -38,8 +40,9 @@
     return m;
   }
 
-  function novoJogador(o, side) {
-    const p = P.create(Object.assign({}, o, { side }));
+  function novoJogador(o, side, semPoder) {
+    const sem = !!(o.semPoder || semPoder || !PJ.CHAR[o.char].poder), p = P.create(Object.assign({}, o, { side, semPoder: sem }));
+    if (sem) p.energia = 0;
     p.lat = {};
     return p;
   }
@@ -124,7 +127,7 @@
   function proximoRival(m) {
     m.surv.derrubados++; m.surv.nele = 0;
     const o = m.cfg.sobrevive.proximo(m.surv.derrubados);
-    m.players[1] = novoJogador(o, 1);
+    m.players[1] = novoJogador(o, 1, m.semPoder);
     if (o.arena) m.arena = PJ.ARENA[o.arena];
     m.aviso = { k: 'proximo', char: o.char, n: m.surv.derrubados + 1 };
     m.ev('proximo', { side: 1, char: o.char, n: m.surv.derrubados });
@@ -189,7 +192,7 @@
         if (Math.ceil(m.clock) < Math.ceil(antes) && m.clock <= 5 && m.clock > 0) m.ev('tique', { n: Math.ceil(m.clock) });
         if (m.clock <= 0) return fimDoTempo(m);
       }
-    } else if (m.phase === 'gol') { if (m.pt >= T.gol) depoisDoGol(m); }
+    } else if (m.phase === 'gol') { if (m.pt >= T.gol || (m.pt > 1.6 && m.players.some((p) => !p.cpu && ((p.inp.k && !p.prev.k) || (p.inp.j && !p.prev.j))))) depoisDoGol(m); } // quem tem pressa aperta e segue
     else if (m.phase === 'fim') { if (m.pt >= T.fim) m.acabou = true; }
   }
 
@@ -204,7 +207,7 @@
     return [
       FASES.indexOf(m.phase), r2(m.pt), r2(m.clock), m.sudden ? 1 : 0, m.score[0], m.score[1], Math.round(m.vento),
       m.players.map((p) => [r1(p.x), r1(p.y), Math.round(p.vx), Math.round(p.vy), r2(p.kT), r2(p.dT), p.dDir, r2(p.s), r1(p.energia), r2(p.carga), r1(p.hp), F.map((f) => r1(p.fx[f])), p.mx || 0, p.chao ? 1 : 0, r2(p.dCd)]),
-      [r1(b.x), r1(b.y), Math.round(b.vx), Math.round(b.vy), r2(b.rot), r1(b.r), b.hid ? 1 : 0, b.rally],
+      [r1(b.x), r1(b.y), Math.round(b.vx), Math.round(b.vy), r2(b.rot), r1(b.r), b.hid ? 1 : 0, b.rally, r1(b.w)],
       s ? [s.id, s.owner, r2(s.t), s.f, s.d, r1(s.cx || 0), r1(s.cy || 0), r1(s.wx || 0), r2(s.a || 0), s.de || 0, s.enc ? 1 : 0, s.alto ? 1 : 0] : 0,
       m.props.map((o) => [PROPS.indexOf(o.k), o.side, r1(o.x), r2(o.t), r2(o.T || o.t), o.n || 0]),
       m.pets.map((a) => [a.id, a.side, a.n, r1(a.x), r1(a.y), a.est, r2(a.t), r1(a.giro)]),
@@ -227,7 +230,7 @@
       F.forEach((f, j) => { p.fx[f] = d[11][j]; }); p.mx = d[12]; p.chao = !!d[13]; p.dCd = d[14];
     });
     const b = m.ball, a8 = A[8], b8 = B[8], d8 = D[8];
-    b.x = L(a8[0], b8[0], 200); b.y = L(a8[1], b8[1], 200); b.vx = d8[2]; b.vy = d8[3]; b.rot = L(a8[4], b8[4], 9); b.r = L(a8[5], b8[5], 99); b.hid = !!d8[6]; b.rally = d8[7];
+    b.x = L(a8[0], b8[0], 200); b.y = L(a8[1], b8[1], 200); b.vx = d8[2]; b.vy = d8[3]; b.rot = L(a8[4], b8[4], 9); b.r = L(a8[5], b8[5], 99); b.hid = !!d8[6]; b.rally = d8[7]; b.w = d8[8] || 0;
     const s = D[9]; b.sp = s ? { id: s[0], owner: s[1], t: s[2], f: s[3], d: s[4], cx: s[5], cy: s[6], wx: s[7], a: s[8], de: s[9] || undefined, enc: !!s[10], alto: !!s[11] } : null;
     if (b.sp && A[9] && B[9] && A[9][0] === B[9][0]) { b.sp.cx = L(A[9][5], B[9][5]); b.sp.cy = L(A[9][6], B[9][6]); b.sp.wx = L(A[9][7], B[9][7]); }
     m.props = D[10].map((o) => ({ k: PROPS[o[0]], side: o[1], x: o[2], t: o[3], T: o[4], n: o[5] }));
@@ -246,7 +249,7 @@
   const paraBits = (o) => { let n = 0; if (o) for (const [b, v] of BITS) if (o[b]) n |= v; return n; };
   const deBits = (n) => { const o = {}; for (const [b, v] of BITS) o[b] = !!(n & v); return o; };
   const NP = ['x', 'y', 'vx', 'vy', 'ar', 'jBuf', 'kT', 'kBuf', 'dT', 'dCd', 'dDir', 'energia', 'carga', 'dizzy', 'imune', 'ileso', 'hp', 's', 'mx'], SP = ['chao', 'pulando', 'kHitB', 'kHitP', 'dAr'];
-  const NB = ['x', 'y', 'vx', 'vy', 'r', 'rot', 'ox', 'tAnt', 'rally', 'preso', 'parada', 'last'];
+  const NB = ['x', 'y', 'vx', 'vy', 'r', 'rot', 'ox', 'tAnt', 'rally', 'preso', 'parada', 'last', 'w', 'redeT'];
   const NS = ['t', 'f', 'v', 'max', 'a', 'px', 'py', 'cx', 'cy', 'wx', 'u', 'y0'], SS = ['enc', 'alto', 'pegou'];
   const NO = ['side', 'x', 't', 'T', 'n', 'f'], NH = ['t', 'x', 'y', 'vx', 'vy', 'd', 'fase', 'y0', 'alt'];
   const COMO = ['', 'chute', 'voleio', 'cabeca', 'corpo', 'poder', 'contra', 'mascote'], EST = ['espera', 'aviso', 'cai', 'voa', 'fora', 'segue'], MOTIVO = ['tempo', 'vida', 'empate', 'nocaute', 'morteSubita', 'gols', 'desistencia', 'wo'];
@@ -271,7 +274,7 @@
   function poe(m, e) {
     m.tick = N(e[0], 0, 1e7); m.phase = FASES[e[1]] || 'play'; m.travado = m.phase !== 'play'; m.pt = N(e[2]); m.t = N(e[3]); m.hitstop = N(e[4], 0, 1); m.clock = N(e[5]); m.sudden = !!e[6]; m.score = [N(e[7], 0, 99), N(e[8], 0, 99)]; m.rng.s = N(e[9], 0, 4294967295) >>> 0;
     m.players.forEach((p, i) => {
-      const [n, fl, inp, lat, fx] = e[10][i]; NP.forEach((k, j) => { p[k] = N(n[j]); }); p.s = Math.max(0.3, Math.min(3, p.s)); poeFlags(p, SP, fl); p.inp = deBits(inp); p.lat = deBits(lat);
+      const [n, fl, inp, lat, fx] = e[10][i]; NP.forEach((k, j) => { p[k] = N(n[j]); }); p.s = Math.max(0.3, Math.min(3, p.s)); if (p.semPoder) p.energia = p.carga = 0; poeFlags(p, SP, fl); p.inp = deBits(inp); p.lat = deBits(lat);
       for (const f of F) p.fx[f] = 0; for (let j = 0; j + 1 < fx.length && j < 20; j += 2) if (F[fx[j]]) p.fx[F[fx[j]]] = N(fx[j + 1], 0, 60);
     });
     const b = m.ball, [nb, fb, como, ant] = e[11]; NB.forEach((k, j) => { b[k] = N(nb[j]); }); b.r = Math.max(5, Math.min(60, b.r)); b.last = Math.round(Math.max(-1, Math.min(1, b.last))); b.chao = !!(fb & 1); b.hid = !!(fb & 2); b.como = COMO[como] || ''; b.ant = ant ? { como: COMO[ant[0]] || '', ox: N(ant[1]) } : null;

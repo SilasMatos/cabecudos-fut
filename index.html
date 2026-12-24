@@ -2,12 +2,31 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Peleja dos Cabeçudos</title>
-<meta name="claude:search" content="Peleja dos Cabeçudos é um jogo de futebol de cabeça, um contra um, para jogar no navegador. São doze personagens do folclore brasileiro com poderes próprios, oito modos contra a CPU, dois jogadores no mesmo teclado e partida online por convite. O visual imita xilogravura de cordel. Jogo de futebol 2D, head soccer, cabeçudos, Saci, Cuca, Curupira.">
+<title>Peleja dos Cabeçudos: futebol de cabeça</title>
+<meta name="claude:search" content="Peleja dos Cabeçudos é um jogo de futebol de cabeça em visual 3D, um contra um, para jogar no navegador. Tem o time SAEP, clubes e seleções com escudo e elenco, dezoito estádios e uma Copa dos Times, sem poderes, só na bola. Tem também doze personagens do folclore brasileiro com golpes próprios, dois jogadores no mesmo teclado e partida online por convite. Futebol 3D, head soccer, cabeçudos, SAEP, Saci, Cuca, Curupira.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Futebol de cabeça, um contra um, com personagens do folclore brasileiro em xilogravura.">
-<meta name="theme-color" content="#F7C23E">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23FFF8E7' stroke='%2317110E' stroke-width='3'/%3E%3Cpath d='M16 10l6 4.4-2.3 7h-7.4L10 14.4z' fill='%2317110E'/%3E%3C/svg%3E">
+<meta name="description" content="Futebol de cabeça 3D, um contra um: jogue pelo SAEP, por clubes e seleções em grandes estádios, ou com personagens do folclore brasileiro cheios de poder.">
+<meta name="theme-color" content="#0C0E13">
+<!-- Cartão que aparece quando alguém manda o endereço numa conversa -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Peleja dos Cabeçudos">
+<meta property="og:title" content="Peleja dos Cabeçudos: futebol de cabeça">
+<meta property="og:description" content="Futebol de cabeça 3D, um contra um: jogue pelo SAEP, por clubes e seleções em grandes estádios, ou com personagens do folclore brasileiro cheios de poder.">
+<meta property="og:image" content="img/capa.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Três cabeçudos com camisa de futebol no gramado de um estádio cheio, à noite">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Peleja dos Cabeçudos: futebol de cabeça">
+<meta name="twitter:description" content="Futebol de cabeça 3D, um contra um: jogue pelo SAEP, por clubes e seleções em grandes estádios, ou com personagens do folclore brasileiro cheios de poder.">
+<meta name="twitter:image" content="img/capa.jpg">
+<!-- Aberto pela tela inicial do celular, ocupa a tela toda -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cabeçudos">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230C0E13'/%3E%3Cpath d='M16 0h10L16 32H6z' fill='%23F2B632'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23F6F3EC'/%3E%3Cpath d='M16 12l3.800 2.800-1.500 4.400h-4.600l-1.500-4.400z' fill='%230C0E13'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/letras.css">
 <link rel="stylesheet" href="css/estilo.css">
 </head>
@@ -22,7 +41,7 @@
     <button id="pausa" type="button" aria-label="Pausar"><svg viewBox="0 0 48 48" width="24" height="24" aria-hidden="true"><path d="M13 9h9v30h-9ZM27 9h9v30h-9Z"/></svg></button>
     <button id="pula" class="bt papel" type="button" hidden>Pular</button>
   </div>
-  <div id="telas"><p id="carga">Montando a feira…</p></div>
+  <div id="telas"><p id="carga">Abrindo os portões do estádio…</p></div>
 </main>
 <div id="avisos" aria-live="polite"></div>
 <div id="voz" class="so-voz" aria-live="polite"></div>
@@ -33,6 +52,7 @@
 <script src="js/inventory.js"></script>
 <script src="js/characters.js"></script>
 <script src="js/arenas.js"></script>
+<script src="js/times.js"></script>
 <script src="js/physics.js"></script>
 <script src="js/player.js"></script>
 <script src="js/ball.js"></script>
@@ -47,8 +67,13 @@
 <script src="js/portraits.js"></script>
 <script src="js/scenery.js"></script>
 <script src="js/critters.js"></script>
+<script src="js/arte-dados.js"></script>
+<script src="js/arte.js"></script>
+<script src="js/estadio.js"></script>
+<script src="js/festa.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/renderer.js"></script>
+<script src="js/placar.js"></script>
 <!-- Entrada, som, progresso e modos -->
 <script src="js/input.js"></script>
 <script src="js/audio.js"></script>

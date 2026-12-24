@@ -90,7 +90,7 @@
         h('tbody', null, vistos.map((x) => h('tr' + (x.eu ? '.meu' : ''), null, h('td.pos', null, l.indexOf(x) + 1), h('td', null, h('span.time', null, A.cabeca(x.c, 34), h('span', null, x.n))), h('td', null, h('b', null, x.p)), h('td.op', null, x.v), h('td.op', null, x.d)))))
         : h('p', null, linhas ? 'Ninguém pontuou neste mês ainda.' : 'Buscando o placar…'),
       T.segmento('Aparecer no placar', [[true, 'Sim'], [false, 'Não']], !o.oculto, (v) => { o.oculto = !v; S.grava(); if (!v || pos >= 0 || o.v + o.e + o.d) placar(); PJ.UI.refaz(); }),
-      h('p.miudo', null, 'Seu apelido, personagem e pontos ficam visíveis para quem abre esta página, depois da sua primeira peleja online do mês.'));
+      h('p.miudo', null, 'Seu apelido, personagem e pontos ficam visíveis para quem abre esta página, depois da sua primeira partida online do mês.'));
   }
 
   PJ.Nuvem = { liga, placar, tabela, junta };

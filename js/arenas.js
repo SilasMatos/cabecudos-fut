@@ -8,7 +8,7 @@
  * ========================================================================== */
 (function (PJ) {
   'use strict';
-  const base = { quique: 0.72, atrito: 0.04, rolo: 0.55, vento: 0, grav: 1 };
+  const base = { quique: 0.68, atrito: 0.04, rolo: 0.55, vento: 0, grav: 1 };
   const A = (id, d) => Object.assign({ id }, d, { fis: Object.assign({}, base, d.fis) });
 
   PJ.ARENAS = [

@@ -38,7 +38,7 @@
   function solta(m, vx, vy) {
     const b = m.ball, sp = b.sp;
     b.sp = null; b.hid = false; b.r = K.BALL_R;
-    b.vx = sp.d * vx; b.vy = vy; b.y = Math.min(b.y, W.G - b.r);
+    Phys.manda(b, sp.d * vx, vy); b.y = Math.min(b.y, W.G - b.r);
   }
 
   /* ---------------------------------------------------------------- golpes -- */
@@ -114,11 +114,11 @@
     nome: 'Fogo Corredor', cat: 'Elemental',
     desc: 'Serpenteia pelo campo deixando brasa no chão. Quem queima não para de pular.',
     dica: 'Ela sobe e desce: ataque quando estiver embaixo.',
-    lanca(m, p, b, sp) { sp.max = 3.2; sp.v = 680 * vel(sp); sp.a = Math.asin(clamp((W.G - b.y - 108) / 86, -1, 1)); sp.u = 0; m.ev('dispara', { x: b.x, y: b.y, side: sp.owner, k: sp.id }); },
+    /* A cobra parte de onde a bola está: `a` é o ponto da onda nessa altura e `y0`, o que passa da crista, some aos poucos */
+    lanca(m, p, b, sp) { const h = W.G - b.y; sp.max = 3.2; sp.v = 680 * vel(sp); sp.a = Math.asin(clamp((h - 108) / 86, -1, 1)); sp.y0 = Math.max(0, h - 194); sp.u = 0; m.ev('dispara', { x: b.x, y: b.y, side: sp.owner, k: sp.id }); },
     passo(m, b, sp, dt) {
-      sp.a += 9.2 * dt;
-      b.vx = sp.d * sp.v; b.x += b.vx * dt;
-      const y = W.G - (108 + 86 * Math.sin(sp.a)); b.vy = (y - b.y) / dt; b.y = lerp(b.y, y, Math.min(1, sp.t * 6));
+      sp.a += 9.2 * dt; sp.y0 = approach(sp.y0, 0, 420 * dt);
+      b.vx = sp.d * sp.v; b.vy = (W.G - (108 + 86 * Math.sin(sp.a) + sp.y0) - b.y) / dt; anda(b, dt);
       sp.u -= dt;
       if (b.y > W.G - 62 && sp.u <= 0) { sp.u = 0.055; m.props.push({ k: 'brasa', side: sp.owner, x: b.x, t: 2.2 * dur(sp), T: 2.2 * dur(sp) }); }
     },
@@ -252,7 +252,7 @@
 
   function novoSp(m, p, id) {
     const b = m.ball;
-    b.last = p.side; b.como = 'poder'; b.ox = b.x;
+    b.last = p.side; b.como = 'poder'; b.ox = b.x; b.redeT = b.preso = 0;
     return (b.sp = { id, owner: p.side, d: p.dir, t: 0, f: 0, v: 0, max: 3, enc: p.enc, alto: W.G - p.y > 40 });
   }
 
@@ -321,7 +321,7 @@
         const rx = (vx - 1.8 * vn * nx) * 0.6, ry = (vy - 1.8 * vn * ny) * 0.6;
         m.ev('trave', { x: cx, y: cy, f: 900 }); b.bateuTrave = m.t;
         b.x = cx + nx * (r + 1); b.y = cy + ny * (r + 1);
-        solta(m, 0, ry); b.vx = rx; return;
+        solta(m, rx * sp.d, ry); return;
       }
     }
     if ((b.x < b.r || b.x > W.W - b.r) && b.y < W.G - W.GH) { b.x = clamp(b.x, b.r, W.W - b.r); solta(m, -380, -120); return; }
@@ -347,7 +347,7 @@
       if (dentro < b.r && dentro > -b.r * 0.8 && b.y > W.G - W.GH && (b.vx * s < 0 || (b.sp && b.sp.d * s < 0))) {
         const v = Math.abs(b.vx) * 0.8 + 240;
         if (b.sp) solta(m, 0, -180);
-        b.x = o.x + s * (b.r + 1); b.vx = s * Math.min(v, 1000); b.vy = Math.min(b.vy, -120);
+        b.x = o.x + s * (b.r + 1); Phys.manda(b, s * Math.min(v, 1000), Math.min(b.vy, -120));
         if (--o.n <= 0) o.t = 0;
         m.ev('renda', { x: o.x, y: b.y, side: o.side });
         return true;
@@ -383,6 +383,7 @@
       const f = 4600 * (1 - d / 900);
       b.vx = lerp(b.vx, (dx / d) * 900, Math.min(1, 5 * dt)) + (dx / d) * f * dt * 0.4;
       b.vy = lerp(b.vy, (dy / d) * 900, Math.min(1, 5 * dt)) + (dy / d) * f * dt * 0.4;
+      b.w *= 1 - 6 * dt; // o vento da sucção mata o giro: o efeito não pode desviar a bola da boca
     }
     if (Math.abs(q.x - p.x) < 420 && !q.chefe) q.vx += Math.sign(p.x - q.x) * 520 * dt;
     if (o.t <= 0) { p.energia = m.sudden ? p.energia : Math.max(p.energia, 45); m.ev('vazio', { x: p.x, y: p.y, side: p.side }); }

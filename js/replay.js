@@ -9,7 +9,7 @@
   'use strict';
   const Mt = PJ.Match, { clamp } = PJ.U;
   const CADA = 4, ANTES = 276, DEPOIS = 66, MAX = 120; // em passos de 1/120 s
-  const VALE = new Set(['chute', 'toque', 'quique', 'trave', 'pulo', 'pouso', 'arranque', 'canelada', 'tonto', 'lanca', 'dispara', 'contra', 'acertou', 'gol', 'mergulha', 'emerge', 'quebra', 'renda', 'transforma', 'engole', 'pet', 'ovo', 'raio', 'tremor', 'espeto', 'porteira', 'espirro', 'rede', 'vira', 'suga']);
+  const VALE = new Set(['chute', 'toque', 'quique', 'trave', 'pulo', 'pouso', 'arranque', 'canelada', 'tonto', 'lanca', 'dispara', 'contra', 'acertou', 'gol', 'mergulha', 'emerge', 'quebra', 'renda', 'transforma', 'engole', 'pet', 'ovo', 'raio', 'tremor', 'espeto', 'porteira', 'espirro', 'rede', 'vira', 'suga', 'pisao', 'espanta', 'perigo']);
 
   /* Guarda do elenco em campo o que o desenho precisa */
   const base = (m) => ({ cfg: m.cfg, arena: m.arena, surv: !!m.surv, players: m.players.map((p) => Object.assign({}, p, { fx: Object.assign({}, p.fx), inp: null, prev: null, ai: null })) });

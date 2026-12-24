@@ -11,13 +11,17 @@
   'use strict';
   const { clamp, lerp } = PJ.U, S = PJ.Save, IDS = PJ.CHARS.map((c) => c.id);
 
-  /* Campo de cada personagem quando ele joga em casa */
+  /* Campo de cada personagem do folclore quando joga em casa; gente de time
+   * joga no estádio do time */
   const CASA = { vaqueiro: 'caatinga', rendeira: 'praia', saci: 'feira', curupira: 'mata', iara: 'rio', boitata: 'rio', mula: 'encruzilhada', boto: 'saojoao', lobisomem: 'encruzilhada', mandacaru: 'caatinga', cuca: 'mata', mapinguari: 'mata' };
+  const casaDe = (id) => CASA[id] || PJ.timeDe(id).arena;
+  /* Lições e provas de poder pedem alguém que tenha poder */
+  const comPoder = (id) => (PJ.CHAR[id] && PJ.CHAR[id].poder ? id : 'vaqueiro');
 
   const semente = () => Math.floor(Math.random() * 1e9) + 1;
   const bonus = (n) => { const o = {}; for (const s of PJ.STATS) o[s.id] = n; return o; };
   const cpu = (t, lvl, n, o) => Object.assign({ char: t.c, enc: !!t.e, cpu: true, lvl: clamp(lvl, 0, 0.98), extra: bonus(n || 0), itens: [] }, o);
-  const cfg = (modo, eu, rival, o) => Object.assign({ modo, arena: CASA[rival.char], dur: 60, exigeVencedor: true, seed: semente(), players: [eu, rival] }, o);
+  const cfg = (modo, eu, rival, o) => Object.assign({ modo, arena: casaDe(rival.char), dur: 60, exigeVencedor: true, seed: semente(), players: [eu, rival] }, o);
   const venceu = (m) => m.result.vencedor === 0;
   const nome = (t) => PJ.nomeDe(t.c, t.e);
 
@@ -47,6 +51,117 @@
   }
 
   const M = {};
+
+  /* ================================================================ futebol ===
+   * Futebol Raiz e Copa dos Times: só na bola. Ninguém leva poder, equipamento,
+   * mascote, treino nem encanto; vale a ficha de quem está em campo. */
+  const limpo = (char) => ({ char, itens: [], enc: false, pet: null });
+  const nivelDe = (c) => PJ.NIVEIS.find((x) => x.id === c.nivel) || PJ.NIVEIS[1];
+  const nomeTime = (id) => PJ.TIME[id].nome;
+  /* Quem a pessoa pode escalar: o time inteiro; do folclore, só quem já entrou no elenco */
+  const elencoDe = (time) => PJ.TIME[time].ids.filter(S.tem);
+  const daCasa = (time, char) => !!(PJ.TIME[time] && elencoDe(time).includes(char));
+
+  /* Rivalidades: [nome, frase], pela sigla dos dois em ordem alfabética */
+  const CLASSICOS = {
+    'cor pal': ['Dérbi Paulista', 'Em semana de dérbi ninguém dorme direito.'],
+    'cor sao': ['Majestoso', 'Nome de rei para jogo de arrepiar.'],
+    'pal sao': ['Choque-Rei', 'Dois reis e uma bola só.'],
+    'san sao': ['San-São', 'Um sobe a serra, o outro desce.'],
+    'pal san': ['Clássico da Saudade', 'Quem viu os dois nos anos 60 não esquece.'],
+    'cor san': ['Clássico Alvinegro', 'Preto e branco dos dois lados.'],
+    'cor fla': ['Jogo das multidões', 'As duas maiores torcidas do Brasil.'],
+    'fla pal': ['Reencontro de Libertadores', 'Os dois já decidiram a América.'],
+    'cru gre': ['Duelo de copeiros', 'Dois times que gostam de mata-mata.'],
+    'arg bra': ['Superclássico das Américas', 'Perder para o vizinho dói o ano inteiro.'],
+    'esp por': ['Dérbi Ibérico', 'A fronteira hoje é a linha do meio.'],
+    'arg esp': ['A final de 2026, de novo', 'A primeira só acabou na prorrogação.'],
+    'arg fra': ['A final de 2022, de novo', 'Aquela foi parar nos pênaltis.'],
+    'ale arg': ['A final de 2014, de novo', 'Aquela só acabou na prorrogação.'],
+    'ale bra': ['A final de 2002, de novo', 'E ninguém esqueceu o 7 a 1.'],
+    'bra fra': ['A final de 1998, de novo', 'O troco ainda está na conta.'],
+    'ale ing': ['A final de 1966, de novo', 'Até hoje discutem se aquela bola entrou.'],
+  };
+  function classico(a, b) {
+    if (a === b) return ['Coletivo', 'Treino entre gente do mesmo time.'];
+    const k = CLASSICOS[[a, b].sort().join(' ')]; if (k) return k;
+    if (a === 'fol' || b === 'fol') return ['Folclore em campo', 'Hoje sem feitiço: é só bola.'];
+    return a === 'saep' || b === 'saep' ? ['Desafio do SAEP', 'Camisa pesada não ganha jogo.'] : null;
+  }
+
+  M.raiz = {
+    id: 'raiz', nome: 'Futebol Raiz', cor: '#2E9E3F', txt: 'Monte o confronto, escolha o estádio e ganhe só na bola.',
+    regras: ['Sem poder, sem mascote e sem equipamento.', 'Um minuto de jogo. Empatou? O próximo gol decide.', 'Quanto mais duro o rival, mais contos.'],
+    /* char de time joga pelo time dele; qualquer outro volta à última escolha.
+     * `o` vale mais que os dois: { time, char, rivalTime, rival, arena, nivel } */
+    nova(char, o) {
+      const F = S.d.futebol, c = { modo: 'raiz', time: F.time, char: F.char, rivalTime: F.rivalTime, rival: F.rival, arena: F.arena, nivel: F.nivel || S.d.ajustes.nivel }, t = PJ.CHAR[char] && PJ.CHAR[char].time; o = o || {};
+      if (t) { if (t !== c.time && t === c.rivalTime) c.rivalTime = c.rival = null; c.time = t; c.char = char; }
+      if (PJ.CHAR[o.char] && !o.time) c.time = PJ.timeDe(o.char).id; if (PJ.CHAR[o.rival] && !o.rivalTime) c.rivalTime = PJ.timeDe(o.rival).id;
+      for (const k of ['time', 'char', 'rivalTime', 'rival', 'arena', 'nivel']) if (o[k] !== undefined) c[k] = o[k];
+      return this.ajeita(c);
+    },
+    /* A tela pode trocar só o time: a pessoa que não é dele dá lugar a uma que é */
+    ajeita(c) {
+      if (!PJ.TIME[c.time]) c.time = 'saep'; if (!daCasa(c.time, c.char)) c.char = elencoDe(c.time)[0];
+      if (!PJ.TIME[c.rivalTime]) c.rivalTime = c.time === 'fla' ? 'pal' : 'fla';
+      const r = PJ.TIME[c.rivalTime].ids; if (!r.includes(c.rival) || c.rival === c.char) c.rival = r.find((x) => x !== c.char);
+      if (!PJ.ARENA[c.arena]) c.arena = null; c.nivel = nivelDe(c).id; return c;
+    },
+    proxima(c) {
+      this.ajeita(c); const n = nivelDe(c), t = { c: c.rival, e: 0, t: c.rivalTime }, k = classico(c.time, c.rivalTime);
+      return {
+        rival: t, titulo: k ? k[0] : 'Jogo avulso', nota: k ? k[1] : null, mult: n.mult,
+        cfg: cfg('raiz', limpo(c.char), cpu(t, n.lvl, n.id === 'bruto' ? 1 : 0), { semPoder: true, arena: c.arena || PJ.TIME[c.time].arena, subtitulo: k ? k[0] : 'Futebol Raiz' }),
+      };
+    },
+    /* Rival e estádio ao acaso; o meu lado fica como está */
+    sorteia(c) {
+      const rng = new PJ.RNG(semente()), t = rng.pick(PJ.TIMES.filter((x) => x.tipo !== 'folclore' && x.id !== c.time && x.id !== c.rivalTime));
+      c.rivalTime = t.id; c.rival = rng.pick(t.ids); c.arena = rng.pick(PJ.ESTADIOS.filter((x) => x.id !== c.arena)).id; return c;
+    },
+    aplica(c, m) {
+      const v = venceu(m), [a, b] = m.score; if (v) S.soma('raizes');
+      return { titulo: v ? (a - b >= 4 ? 'Goleada!' : 'Ganhou na bola') : b - a >= 4 ? 'Hoje não deu' : 'Perdeu na bola', texto: `${m.arena.nome}: ${nomeTime(c.time)} ${a} x ${b} ${nomeTime(c.rivalTime)}.`, fim: true, denovo: true };
+    },
+    estado() { const n = S.conta('raizes'); return n ? `${n} ${n === 1 ? 'vitória' : 'vitórias'}` : 'Sem poder, só bola'; },
+  };
+
+  M.taca = {
+    id: 'taca', nome: 'Copa dos Times', cor: '#1C62E0', txt: 'Oito times, três jogos e uma taça. Aqui também é só na bola.',
+    regras: ['Quartas, semifinal e final. Empate vai para a morte súbita.', 'Entre uma fase e outra, dá para trocar quem joga.', 'A final é em Nova York/Nova Jersey e a taça paga 500 contos.', 'Caiu? Dá para continuar pagando 150.'],
+    conjuntos: [{ id: 'clubes', nome: 'Clubes' }, { id: 'selecoes', nome: 'Seleções' }, { id: 'todos', nome: 'Todos' }],
+    nova(char, o) {
+      o = o || {}; const F = S.d.futebol, rng = new PJ.RNG(semente()), ok = (x) => this.conjuntos.some((k) => k.id === x), conjunto = ok(o.conjunto) ? o.conjunto : ok(F.conjunto) ? F.conjunto : 'todos';
+      let time = o.time || (PJ.CHAR[char] && S.tem(char) ? PJ.timeDe(char).id : F.time); if (!PJ.TIME[time]) time = 'saep'; if (!daCasa(time, char)) char = daCasa(time, F.char) ? F.char : elencoDe(time)[0];
+      const vale = { clubes: ['clube'], selecoes: ['selecao'], todos: ['clube', 'selecao', 'casa'] }[conjunto], outros = rng.shuffle(PJ.TIMES.filter((t) => t.id !== time && vale.includes(t.tipo))).slice(0, 7);
+      const times = rng.shuffle(outros.map((t) => ({ c: rng.pick(t.ids), e: 0, t: t.id })).concat([{ c: char, e: 0, eu: 1, t: time }]));
+      return { modo: 'taca', time, char, conjunto, semente: semente(), times, chave: [rodadaDe(times.map((_, i) => i))] };
+    },
+    /* Entre as fases dá para trocar quem joga, dentro do mesmo time */
+    escala(c, char) { if (daCasa(c.time, char)) { c.char = char; c.times.find((t) => t.eu).c = char; } return c; },
+    /* Quartas na casa de quem manda; semifinal na de um dos dois, no sorteio; final em campo neutro */
+    campo(c) { const f = c.chave.length - 1, j = minha(c); return f === 2 ? 'final' : PJ.TIME[c.times[f === 1 && new PJ.RNG(c.semente + f).chance(0.5) ? j.b : j.a].t].arena; },
+    proxima(c) {
+      const eu = c.times.find((t) => t.eu); if (c.char !== eu.c) { this.escala(c, c.char); c.char = eu.c; }
+      const t = outro(c, minha(c)), f = c.chave.length - 1, tit = Math.min(5, S.conta('tacas')), fase = FASES[c.chave[f].length], k = classico(c.time, t.t);
+      return {
+        rival: t, titulo: fase, nota: k ? `${k[0]}. ${k[1]}` : null, mult: 1 + 0.15 * f,
+        cfg: cfg('taca', limpo(c.char), cpu(t, 0.34 + f * 0.16 + tit * 0.05, f === 2 && tit > 2 ? 1 : 0), { semPoder: true, arena: this.campo(c), subtitulo: `Copa dos Times, ${fase.toLowerCase()}` }),
+      };
+    },
+    aplica(c, m) {
+      const r = andaChave(c, m), f = c.chave.length - 1, eu = nomeTime(c.time);
+      if (r === 'fora') return { titulo: f === 2 ? 'Vice-campeão' : 'Fora da Copa', texto: `${nomeTime(outro(c, minha(c)).t)} ${f === 2 ? 'ficou com a taça.' : 'passou. Mata-mata não perdoa.'}`, fim: true, continua: 150, extra: f === 2 ? [{ txt: 'Vice-campeão', v: 150 }] : f === 1 ? [{ txt: 'Semifinalista', v: 60 }] : [] };
+      if (r === 'segue') {
+        const rng = new PJ.RNG(semente()); for (const j of c.chave[f]) for (const i of [j.a, j.b]) if (!c.times[i].eu) c.times[i].c = rng.pick(PJ.TIME[c.times[i].t].ids); // cada rival escala quem quiser para a fase nova
+        return { titulo: 'Passou de fase', texto: `Vem aí a ${FASES[c.chave[f].length].toLowerCase()}: ${eu} x ${nomeTime(outro(c, minha(c)).t)}.` };
+      }
+      S.soma('tacas'); if (c.time === 'saep') S.soma('tacasSaep');
+      return { titulo: 'É campeão!', texto: `${eu} levantou a taça da Copa dos Times.`, fim: true, taca: true, extra: [{ txt: 'Prêmio de campeão', v: 500 }] };
+    },
+    estado(c) { return c ? `${FASES[c.chave[c.chave.length - 1].length]}, ${nomeTime(c.time)}` : S.conta('tacas') ? `${S.conta('tacas')} ${S.conta('tacas') === 1 ? 'taça' : 'taças'}` : 'Entrada livre'; },
+  };
 
   /* ----------------------------------------------------------------- arcade --- */
   const ESCADA = ['rendeira', 'vaqueiro', 'saci', 'curupira', 'iara', 'boitata', 'boto', 'mandacaru', 'mula', 'lobisomem', 'cuca', 'mapinguari'];
@@ -115,7 +230,7 @@
       const [a, b] = rodadas(8)[c.rodada].find((j) => j.includes(0)), t = c.times[a === 0 ? b : a], lvl = [0.8, 0.6, 0.4, 0.2][c.serie] + (t.q || 0), casa = c.rodada % 2 === 0;
       return {
         rival: t, titulo: `Série ${SERIES[c.serie]}, ${c.rodada + 1}ª rodada de 7`, mult: [1.6, 1.3, 1.1, 0.9][c.serie],
-        cfg: cfg('liga', S.jogador(c.char), cpu(t, lvl, [4, 3, 1, 0][c.serie]), { exigeVencedor: false, arena: casa ? CASA[c.char] : CASA[t.c], subtitulo: `Liga, Série ${SERIES[c.serie]}, ${c.rodada + 1}ª rodada` }),
+        cfg: cfg('liga', S.jogador(c.char), cpu(t, lvl, [4, 3, 1, 0][c.serie]), { exigeVencedor: false, arena: casa ? casaDe(c.char) : CASA[t.c], subtitulo: `Liga, Série ${SERIES[c.serie]}, ${c.rodada + 1}ª rodada` }),
       };
     },
     aplica(c, m) {
@@ -147,7 +262,7 @@
     regras: ['Três jogos no grupo; passam os dois primeiros.', 'No grupo vale empate. No mata-mata, morte súbita.', 'Campeão leva 800 contos.'],
     nova(char) {
       const rng = new PJ.RNG(semente()), enc = rng.shuffle(IDS).slice(0, 4).map((x) => ({ c: x, e: 1 }));
-      const times = [{ c: char, eu: 1 }].concat(IDS.filter((x) => x !== char).map((x) => ({ c: x, e: 0 })), enc), o = rng.shuffle(times.map((_, i) => i));
+      const times = [{ c: char, eu: 1 }].concat(IDS.filter((x) => x !== char).map((x) => ({ c: x, e: 0 })), enc).slice(0, 16), o = rng.shuffle(times.map((_, i) => i));
       return { modo: 'copa', char, times, grupos: [0, 1, 2, 3].map((g) => o.slice(g * 4, g * 4 + 4)), tab: times.map(linha), rodada: 0, chave: null };
     },
     meuGrupo: (c) => c.grupos.findIndex((g) => g.includes(0)),
@@ -217,7 +332,7 @@
   const NOITES = [
     { nome: 'Rastro trocado', c: 'curupira', per: ['morcego'], lvl: 0.26, arena: 'mata' },
     { nome: 'Fogo no brejo', c: 'boitata', per: ['fogofatuo'], lvl: 0.36, arena: 'rio' },
-    { nome: 'Lua cheia', c: 'lobisomem', per: ['raio'], lvl: 0.46, arena: 'encruzilhada', chefe: { s: 1.35, hp: 1.6 } },
+    { nome: 'Lua cheia', c: 'lobisomem', per: ['raio'], lvl: 0.4, arena: 'encruzilhada', chefe: { s: 1.35, hp: 1.3 } },
     { nome: 'Casco na madrugada', c: 'mula', per: ['espeto'], lvl: 0.48, arena: 'encruzilhada' },
     { nome: 'Canto do fundo do rio', c: 'iara', per: ['porteira', 'morcego'], lvl: 0.54, arena: 'rio' },
     { nome: 'Na casa da Cuca', c: 'cuca', per: ['fogofatuo', 'fogofatuo'], lvl: 0.6, arena: 'mata', chefe: { s: 1.4, hp: 1.8 } },
@@ -253,16 +368,17 @@
   ];
   M.encanto = {
     id: 'encanto', nome: 'Encantaria', cor: '#4FB3BF', txt: 'Três provas para despertar cada personagem.', PROVAS,
-    regras: ['Cada personagem tem três provas, na ordem.', 'Quem passa ganha a versão encantada: +1 em tudo, sanfona 15% mais rápida e golpe mais forte.'],
-    nova: (char) => ({ modo: 'encanto', char }),
+    regras: ['Cada personagem tem três provas, na ordem.', 'Quem passa ganha a versão encantada: +1 em tudo, barra de poder 15% mais rápida e golpe mais forte.'],
+    nova: (char) => ({ modo: 'encanto', char: comPoder(char) }),
     proxima(c) {
+      c.char = comPoder(c.char);
       const n = Math.min(2, S.d.enc[c.char] || 0), eu = S.jogador(c.char), prox = IDS[(IDS.indexOf(c.char) + 5) % IDS.length], t = n === 1 ? { c: prox, e: 0 } : { c: c.char, e: n === 2 ? 1 : 0 };
       if (n === 1) eu.semPoder = true;
       return { rival: t, titulo: `${n + 1}ª prova: ${PROVAS[n].nome}`, mult: 1.2, nota: PROVAS[n].txt, cfg: cfg('encanto', eu, cpu(t, [0.48, 0.52, 0.66][n], n, n === 1 ? { dobro: true } : {}), { exigeVencedor: n !== 2, arena: n === 0 ? 'rio' : CASA[t.c], subtitulo: `Encantaria, ${n + 1}ª prova` }) };
     },
     aplica(c, m) {
       const n = S.d.enc[c.char] || 0, dif = m.score[0] - m.score[1];
-      if (n >= 3) return { titulo: venceu(m) ? 'Continua encantado' : 'Peleja perdida', texto: 'Este personagem já despertou.', fim: true };
+      if (n >= 3) return { titulo: venceu(m) ? 'Continua encantado' : 'Jogo perdido', texto: 'Este personagem já despertou.', fim: true };
       if (!venceu(m) || (n === 2 && dif < 2)) return { titulo: n === 2 && venceu(m) ? 'Faltou um gol' : 'Prova não vencida', texto: n === 2 ? 'A última prova pede 2 gols de diferença.' : 'O encanto continua dormindo. Tente de novo.' };
       S.d.enc[c.char] = n + 1; if (n < 2) return { titulo: `${n + 1}ª prova vencida`, texto: `A próxima: ${PROVAS[n + 1].txt}`, extra: [{ txt: 'Prova vencida', v: 120 + 60 * n }] };
       S.d.usaEnc[c.char] = true; S.soma('encantados'); return { titulo: 'Despertou!', texto: `${PJ.nomeDe(c.char, 1)} entrou para o elenco.`, fim: true, taca: true, despertou: c.char, extra: [{ txt: 'Personagem despertado', v: 400 }] };
@@ -271,38 +387,37 @@
   };
 
   /* ------------------------------------------- amistoso, dois jogadores, treino --- */
+  const naBola = (c) => !!c.semPoder || !PJ.CHAR[c.char].poder || !PJ.CHAR[c.rival].poder; // ninguém usa poder
+  const avulso = (c, sem, nm) => Object.assign({ arena: c.arena || casaDe(c.rival), semPoder: sem }, c.regra === 'briga' ? { hp: true, golDano: 16 } : null, sem ? { subtitulo: `${nm} sem poder` } : null);
   M.amistoso = {
     id: 'amistoso', nome: 'Amistoso', cor: '#7FBF5A', txt: 'Escolha rival, campo e dureza.',
-    regras: ['Uma peleja avulsa contra a CPU.', 'Quanto mais duro o rival, mais contos.'],
-    nova: (char, o) => Object.assign({ modo: 'amistoso', char, rival: 'rendeira', arena: 'feira', nivel: S.d.ajustes.nivel, regra: 'normal' }, o),
+    regras: ['Um jogo avulso contra a CPU.', 'Com ou sem poder. Gente de time joga sempre sem.', 'Quanto mais duro o rival, mais contos.'],
+    nova: (char, o) => Object.assign({ modo: 'amistoso', char, rival: 'rendeira', arena: 'maracana', nivel: S.d.ajustes.nivel, regra: 'normal', semPoder: false }, o),
     proxima(c) {
-      const n = PJ.NIVEIS.find((x) => x.id === c.nivel) || PJ.NIVEIS[1], t = { c: c.rival, e: n.id === 'bruto' ? 1 : 0 }, b = c.regra === 'briga';
-      return { rival: t, titulo: `Amistoso ${n.nome.toLowerCase()}`, mult: n.mult, cfg: cfg('amistoso', S.jogador(c.char), cpu(t, n.lvl, PJ.NIVEIS.indexOf(n)), Object.assign({ arena: c.arena }, b ? { hp: true, golDano: 16 } : {})) };
+      const n = nivelDe(c), sem = naBola(c), t = { c: c.rival, e: n.id === 'bruto' && !sem ? 1 : 0 };
+      return { rival: t, titulo: `Amistoso ${n.nome.toLowerCase()}`, mult: n.mult, cfg: cfg('amistoso', S.jogador(c.char, sem ? { pet: null } : null), cpu(t, n.lvl, PJ.NIVEIS.indexOf(n)), avulso(c, sem, 'Amistoso')) };
     },
-    aplica: (c, m) => ({ titulo: venceu(m) ? 'Peleja ganha' : 'Peleja perdida', texto: '', fim: true, denovo: true }),
+    aplica: (c, m) => ({ titulo: venceu(m) ? 'Vitória' : 'Derrota', texto: '', fim: true, denovo: true }),
     estado: () => 'Contra a CPU',
   };
   M.dois = {
     id: 'dois', nome: 'Dois jogadores', cor: '#F28FA6', txt: 'No mesmo teclado ou com dois controles.',
     regras: [],
-    nova: (char, o) => Object.assign({ modo: 'dois', char, rival: 'saci', arena: 'feira', regra: 'normal' }, o),
-    proxima(c) {
-      const b = c.regra === 'briga';
-      return { rival: { c: c.rival, e: 0 }, titulo: 'Dois jogadores', mult: 0, cfg: cfg('dois', S.jogador(c.char, { pet: null }), S.jogador(c.rival, { pet: null }), Object.assign({ arena: c.arena }, b ? { hp: true, golDano: 16 } : {})) };
-    },
+    nova: (char, o) => Object.assign({ modo: 'dois', char, rival: 'saci', arena: 'maracana', regra: 'normal', semPoder: false }, o),
+    proxima: (c) => ({ rival: { c: c.rival, e: 0 }, titulo: 'Dois jogadores', mult: 0, cfg: cfg('dois', S.jogador(c.char, { pet: null }), S.jogador(c.rival, { pet: null }), avulso(c, naBola(c), 'Dois jogadores')) }),
     aplica: (c, m) => ({ titulo: m.result.vencedor === 0 ? 'Jogador 1 venceu' : 'Jogador 2 venceu', texto: '', fim: true, denovo: true, local: true }),
     estado: () => 'Mesma tela',
   };
   M.treino = {
     id: 'treino', nome: 'Treino', cor: '#D9C49A', txt: 'Os seis comandos e o contra-ataque, em dois minutos.',
     regras: ['Oito lições curtas na oficina.', 'Pode errar à vontade: ninguém marca ponto.'],
-    nova: (char) => ({ modo: 'treino', char }),
-    proxima(c) { return { rival: { c: 'mandacaru', e: 0 }, titulo: 'Treino', mult: 0, cfg: cfg('treino', S.jogador(c.char, { pet: null }), { char: 'mandacaru', cpu: false, itens: [] }, { arena: 'oficina', treino: true, semRelogio: true, exigeVencedor: false, subtitulo: 'Treino na oficina' }) }; },
+    nova: (char) => ({ modo: 'treino', char: comPoder(char) }),
+    proxima(c) { c.char = comPoder(c.char); return { rival: { c: 'mandacaru', e: 0 }, titulo: 'Treino', mult: 0, cfg: cfg('treino', S.jogador(c.char, { pet: null }), { char: 'mandacaru', cpu: false, itens: [] }, { arena: 'oficina', treino: true, semRelogio: true, exigeVencedor: false, subtitulo: 'Treino na oficina' }) }; },
     aplica: () => ({ titulo: 'Treino feito', texto: '', fim: true }),
     estado: () => (S.d.vistos.treino ? 'Feito' : 'Comece por aqui'),
   };
 
-  M.ordem = ['arcade', 'torneio', 'copa', 'liga', 'sobrevive', 'briga', 'noites', 'encanto', 'amistoso', 'treino'];
-  M.util = { CASA, FASES, ordena, rodadas, minha, outro, ganhador, forca, cpu, cfg };
+  M.ordem = ['raiz', 'taca', 'arcade', 'torneio', 'copa', 'liga', 'sobrevive', 'briga', 'noites', 'encanto', 'amistoso', 'treino'];
+  M.util = { CASA, FASES, ordena, rodadas, minha, outro, ganhador, forca, cpu, cfg, casaDe, elencoDe, classico };
   PJ.Modos = M;
 })(globalThis.PJ);

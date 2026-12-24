@@ -18,14 +18,12 @@
 
   /* Voo livre da bola: gravidade, chão e paredes, sem jogadores */
   function preve(b, n, fis) {
-    const out = []; let { x, y, vx, vy } = b;
-    const g = K.GRAV_BALL * fis.grav, chao = W.G - K.BALL_R;
+    const out = [], o = { x: b.x, y: b.y, vx: b.vx, vy: b.vy, w: b.w || 0, r: K.BALL_R, chao: false };
     for (let i = 0; i < n; i++) {
-      vy += g * PASSO; x += vx * PASSO; y += vy * PASSO;
-      if (y > chao) { y = chao; vy = -vy * fis.quique; vx *= 1 - fis.atrito; if (vy > -70) vy = 0; }
-      if (x < K.BALL_R) { x = K.BALL_R; vx = -vx * 0.7; }
-      if (x > W.W - K.BALL_R) { x = W.W - K.BALL_R; vx = -vx * 0.7; }
-      out.push({ t: (i + 1) * PASSO, x, y, vx, vy, h: W.G - y });
+      Phys.voa(o, fis, 0, PASSO); Phys.chao(o, fis, PASSO);
+      if (o.x < K.BALL_R) { o.x = K.BALL_R; o.vx *= -0.62; }
+      if (o.x > W.W - K.BALL_R) { o.x = W.W - K.BALL_R; o.vx *= -0.62; }
+      out.push({ t: (i + 1) * PASSO, x: o.x, y: o.y, vx: o.vx, vy: o.vy, h: W.G - o.y });
     }
     return out;
   }
@@ -39,6 +37,11 @@
     { mv: 'a', j: 0.14, mira: 1 }, { mv: 1, j: 0, mira: null }, { mv: 'a', j: 0, mira: 0 }, { mv: 'a', j: -1, mira: 1, d: true },
     { mv: -1, j: 0.12, mira: 0 }, { mv: -1, j: -1, mira: null, d: true }, { mv: 0, j: 0.1, mira: 1 }, { mv: 1, j: 0.16, mira: null },
   ];
+
+  /* O iniciante não tem as jogadas do fim da lista e travava com a bola parada entre
+   * ele e o próprio gol: esta passa por cima dela. O atraso no pulo solta o botão
+   * que pode ter vindo apertado da jogada anterior. */
+  const INICIANTE = JOGADAS.slice(0, 8).concat({ mv: -1, j: 0.08, mira: null });
 
   const nada = () => {};
   const copia = (d, p) => { const { fx, inp, prev } = d; Object.assign(d, p); d.fx = Object.assign(fx || {}, p.fx); d.fx.beast = 0; d.carga = 0; d.ai = null; d.inp = Object.assign(inp || {}, p.inp); d.prev = Object.assign(prev || {}, p.prev); return d; };
@@ -94,10 +97,10 @@
     }
     const bx = X(b.x), mx = X(me.x), d = bx - mx;
     if (!fim) { // o que a bola faz depois que o ensaio acaba
-      let { x, y } = b, vx = b.vx, vy = b.vy; const f = mm.arena.fis, g = K.GRAV_BALL * f.grav;
+      const o = a.solta || (a.solta = {}), f = mm.arena.fis; o.x = b.x; o.y = b.y; o.vx = b.vx; o.vy = b.vy; o.w = b.w; o.r = K.BALL_R; o.chao = b.chao;
       for (let i = 0; i < 26; i++) {
-        vy += g * 0.04; x += vx * 0.04; y += vy * 0.04; if (y > W.G - K.BALL_R) { y = W.G - K.BALL_R; vy = -vy * f.quique; vx *= 1 - f.atrito; }
-        const qx = X(x), t = i * 0.04, alto = W.G - y;
+        Phys.voa(o, f, 0, 0.04); Phys.chao(o, f, 0.04);
+        const x = o.x, qx = X(x), t = i * 0.04, alto = W.G - o.y;
         if (Math.abs(x - op.x) < 56 * op.s && alto < 118 * op.s) { nota -= 3; break; }
         if (qx > W.W - W.GW + 6) { nota += alto < W.GH - 20 ? 74 - 26 * t : -4; break; }
         if (Math.abs(x - me.x) < 50 * me.s && alto < 118 * me.s && i > 3) break;
@@ -117,8 +120,8 @@
     const mm = a.mm, base = a.base, h = a.hist[0], f = m.arena.fis; mm.arena = m.arena; mm.vento = m.vento;
     copia(base.p[0], m.players[0]); copia(base.p[1], m.players[1]); Object.assign(base.b, m.ball); const b = base.b;
     b.x = h.x; b.y = h.y; b.vx = h.vx; b.vy = h.vy; b.sp = null; const q = base.p[1 - p.side]; q.x = h.qx; q.y = h.qy; q.vx = h.qv;
-    const n = Math.round((atraso + ciclo) / H * PJ.DT), g = K.GRAV_BALL * f.grav, me = base.p[p.side];
-    for (let i = 0; i < n; i++) { b.vy += g * H; b.x += b.vx * H; b.y += b.vy * H; Phys.ballStatic(mm, b); }
+    const n = Math.round((atraso + ciclo) / H * PJ.DT), me = base.p[p.side]; b.w = h.w;
+    for (let i = 0; i < n; i++) { Phys.voa(b, f, mm.vento, H); Phys.ballStatic(mm, b, H); }
     b.x = clamp(b.x, b.r, W.W - b.r);
     const nc = Math.round(ciclo / H * PJ.DT); for (let i = 0; i < nc; i++) { const v = me.prev; me.prev = me.inp; me.inp = v; Object.assign(v, me.prev, { k: false, d: false, p: false }); P.step(mm, me, H); }
     q.x += q.vx * n * H * 0.7; Phys.playerStatic(mm, q);
@@ -127,11 +130,12 @@
   /* Onde esperar a bola: ir disputar ou fechar o caminho do gol */
   function pontoDeEncontro(m, p, a, L, rng) {
     const X = (x) => (p.side === 0 ? x : W.W - x), b = a.base.b, me = a.base.p[p.side], q = a.base.p[1 - p.side], s = p.side === 0 ? 1 : -1;
-    const path = preve({ x: X(b.x), y: b.y, vx: b.vx * s, vy: b.vy }, 48, m.arena.fis), ex = X(me.x), qx = X(q.x), vmax = p.k.vmax * (p.fx.web > 0 ? 0.45 : p.fx.slow > 0 ? 0.5 : 1);
+    const path = preve({ x: X(b.x), y: b.y, vx: b.vx * s, vy: b.vy, w: b.w * s }, 48, m.arena.fis), ex = X(me.x), qx = X(q.x), vmax = p.k.vmax * (p.fx.web > 0 ? 0.45 : p.fx.slow > 0 ? 0.5 : 1);
     let ponto = null, dele = 9;
     for (const c of path) { if (!ponto && c.x > W.GW - 10 && c.h < 78 && Math.abs(c.x - 66 - ex) / vmax <= c.t + 0.05) ponto = c; if (dele > 8 && c.h < 110 && Math.abs(c.x + 60 - qx) / q.k.vmax <= c.t + 0.05) dele = c.t; }
     const meu = ponto ? ponto.t : 9, bx = path[0].x; if (!ponto) ponto = path[path.length - 1];
-    a.disputa = meu < dele + lerp(0.05, 0.22, L * a.gana) || p.carga > 0 || bx < 380 || bx < ex;
+    // disputa a bola em que chega junto; nas outras, recua e espera: quem se atira em todas leva por cobertura
+    a.disputa = meu < dele + 0.02 + 0.06 * a.gana || p.carga > 0 || bx < 380 || bx < ex || b.parada > 0.4;
     let alvo = a.disputa ? ponto.x - 66 : clamp(bx * 0.52 - 20, 150, 560);
     if (bx < ex - 6) alvo = Math.min(alvo, bx - 80); // dá a volta por trás da bola
     return X(clamp(alvo + (1 - L) * rng.range(-46, 46), 40, W.W - W.GW - 40));
@@ -139,8 +143,8 @@
 
   function think(m, p) {
     const a = p.ai || (p.ai = novo(m, p)), dt = PJ.DT, L = p.lvl, rng = m.rng, b = m.ball, q = m.players[1 - p.side];
-    const atraso = Math.round(lerp(0.2, 0.025, Math.pow(L, 0.7)) / dt), erro = (1 - L) * 26;
-    a.hist.push({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, qx: q.x, qy: q.y, qv: q.vx }); if (a.hist.length > atraso + 1) a.hist.shift();
+    const atraso = Math.round(lerp(0.22, 0.025, Math.pow(L, 0.7)) / dt), erro = (1 - L) * 26;
+    a.hist.push({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, w: b.w, qx: q.x, qy: q.y, qv: q.vx }); if (a.hist.length > atraso + 1) a.hist.shift();
     for (const k of ['k', 'j', 'd', 'p', 'kCd', 'jCd', 'dirT', 'conf', 'pausa', 'mao']) if (a[k] > 0) a[k] -= dt;
 
     const cmd = P.semComando();
@@ -149,7 +153,7 @@
     let mx = 0;
     if (b.sp) { mx = contraGolpe(m, p, a, L, rng); a.i = -1; a.planoT = 9; }
     else {
-      const total = Math.round(lerp(6, JOGADAS.length, clamp(L * 1.25, 0, 1))), porPasso = L > 0.75 ? 2 : 1, ciclo = Math.ceil(total / porPasso);
+      const lista = L < 0.3 ? INICIANTE : JOGADAS, total = L < 0.3 ? lista.length : Math.round(lerp(6, JOGADAS.length, clamp(L * 1.25, 0, 1))), porPasso = L > 0.75 ? 2 : 1, ciclo = Math.ceil(total / porPasso);
       if (a.i < 0) { // começa uma rodada de ensaios
         if (a.espera > 0) a.espera--; else {
           fotografa(m, p, a, ciclo, atraso); const e = a.base.b; e.x = clamp(e.x + rng.range(-erro, erro), e.r, W.W - e.r); e.y = Math.min(W.G - e.r, e.y + rng.range(-erro, erro));
@@ -157,11 +161,11 @@
         }
       }
       if (a.i >= 0) {
-        for (let k = 0; k < porPasso && a.i < total; k++, a.i++) a.notas.push(ensaia(a, p.side, JOGADAS[a.i], a.novoAlvo) + rng.range(-1, 1) * lerp(26, 0.6, Math.sqrt(L)));
+        for (let k = 0; k < porPasso && a.i < total; k++, a.i++) a.notas.push(ensaia(a, p.side, lista[a.i], a.novoAlvo) + rng.range(-1, 1) * lerp(26, 0.6, Math.sqrt(L)));
         if (a.i >= total) {
           let mel = 0; a.notas.forEach((n, i) => { if (n > a.notas[mel]) mel = i; });
-          a.alvo = a.novoAlvo; a.plano = JOGADAS[mel]; a.planoT = 0; a.i = -1; a.espera = Math.round(lerp(14, 0, L));
-          if (rng.chance((0.5 - L) * 0.28)) a.pausa = rng.range(0.1, 0.3); // hesitação de iniciante
+          a.alvo = a.novoAlvo; a.plano = lista[mel]; a.planoT = 0; a.i = -1; a.espera = Math.round(lerp(14, 0, L));
+          if (rng.chance((0.5 - L) * 0.55)) a.pausa = rng.range(0.1, 0.34); // hesitação de iniciante
         }
       }
       const e = a.est || (a.est = { o: P.semComando(), mira: 0, dt }), vista = a.hist[0], bola = { x: vista.x + vista.vx * atraso * dt, y: Math.min(W.G - b.r, vista.y + vista.vy * atraso * dt), vx: vista.vx, vy: vista.vy };
@@ -180,7 +184,7 @@
 
   /* Poder: usa quando está bem para tocar na bola */
   function usaPoder(m, p, a, L, rng) {
-    if (p.energia < 100 || p.carga > 0 || m.tick % 12) return;
+    if (p.semPoder || p.energia < 100 || p.carga > 0 || m.tick % 12) return;
     const b = m.ball, q = m.players[1 - p.side], dx = (b.x - p.x) * p.dir, d = hypot(b.x - p.x, b.y - (p.y - 60)), dq = hypot(b.x - q.x, b.y - (q.y - 60)), tipo = PJ.CHAR[p.char].poder;
     const bom = tipo === 'bocarra' ? dx > 0 && dx < 480 : tipo === 'luacheia' ? d < 340 : dx > -20 && d < 270 && d < dq + 60;
     if (bom && rng.chance(0.1 + 0.4 * L)) a.p = 0.05;

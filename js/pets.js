@@ -4,7 +4,7 @@
  * ========================================================================== */
 (function (PJ) {
   'use strict';
-  const { approach, hypot } = PJ.U, W = PJ.WORLD, K = PJ.Phys.K, P = PJ.Player;
+  const { approach, hypot } = PJ.U, W = PJ.WORLD, Phys = PJ.Phys, K = Phys.K, P = PJ.Player;
 
   /* Descanso: atrás da linha do próprio gol, à vista do jogador */
   const casa = (side) => (side === 0 ? W.GW + 44 : W.W - W.GW - 44);
@@ -17,7 +17,7 @@
   /* Tira o golpe da bola (se houver) e manda ela para longe do gol */
   function espalma(m, dir, vx, vy) {
     const b = m.ball;
-    b.sp = null; b.hid = false; b.r = K.BALL_R; b.vx = dir * vx; b.vy = vy; b.rally = 0;
+    b.sp = null; b.hid = false; b.r = K.BALL_R; b.rally = 0; Phys.manda(b, dir * vx, vy);
   }
 
   const acoes = {
@@ -27,7 +27,7 @@
       if (a.est === 'corre') {
         a.t -= dt; a.x += Math.sign(b.x - a.x) * 690 * dt; a.giro += dt * 16;
         if (!b.sp && !b.hid && hypot(b.x - a.x, b.y - (W.G - 34)) < 56) {
-          b.vx = a.dir * d.forca[a.n]; b.vy = -300; b.last = a.side; b.como = 'mascote'; b.ox = b.x;
+          Phys.manda(b, a.dir * d.forca[a.n], -300); b.last = a.side; b.como = 'mascote'; b.ox = b.x;
           m.ev('pet', { x: b.x, y: b.y, side: a.side, k: 'bode' }); a.est = 'volta'; a.cd = d.cd[a.n];
         } else if (a.t <= 0) { a.est = 'volta'; a.cd = d.cd[a.n] * 0.5; }
       }
@@ -63,7 +63,7 @@
         if (!b.hid && dd < min && dx * a.dir > -10) {
           const nx = dx / (dd || 1), ny = dy / (dd || 1), vn = b.vx * nx + b.vy * ny;
           b.x = cx + nx * min; b.y = Math.min(W.G - b.r, cy + ny * min);
-          if (b.sp) { espalma(m, a.dir, 420, -380); m.stats[a.side].defesas++; } else if (vn < 0) { b.vx -= 1.7 * vn * nx; b.vy -= 1.7 * vn * ny; }
+          if (b.sp) { espalma(m, a.dir, 420, -380); m.stats[a.side].defesas++; } else Phys.choque(b, nx, ny, 0, 0, 0.7, 0.12);
           if (vn < -80) m.ev('toque', { x: b.x, y: b.y, side: a.side, f: -vn, k: 'jegue' });
         }
         if (a.t <= 0) { a.est = 'volta'; a.cd = d.cd[a.n]; }

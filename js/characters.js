@@ -5,6 +5,10 @@
  * sertão. Atributos de 1 a 10 na ficha; melhorias e equipamentos podem levar
  * até 15.  Ordem dos atributos: velocidade, chute, pulo, arranque, poder,
  * fôlego (no documento: Speed, Kick, Jump, Dash, Power, Survival).
+ *
+ * O quinto atributo tem duas leituras: enche a sanfona e dá curva ao chute.
+ * Gente de time (times.js) não tem golpe especial, então nela só vale a curva;
+ * PJ.statDe devolve o nome certo para cada personagem.
  * ========================================================================== */
 (function (PJ) {
   'use strict';
@@ -14,10 +18,11 @@
     { id: 'kick', nome: 'Chute', curto: 'Chu', desc: 'Força aplicada à bola.' },
     { id: 'jump', nome: 'Pulo', curto: 'Pul', desc: 'Altura do salto.' },
     { id: 'dash', nome: 'Arranque', curto: 'Arr', desc: 'Impulso e recarga do arranque.' },
-    { id: 'power', nome: 'Poder', curto: 'Pod', desc: 'Rapidez com que a sanfona enche.' },
+    { id: 'power', nome: 'Poder', curto: 'Pod', desc: 'Rapidez com que a barra de poder enche e curva da bola no chute.', bola: { nome: 'Efeito', curto: 'Efe', desc: 'Quanto a bola gira e faz curva no chute.' } },
     { id: 'survival', nome: 'Fôlego', curto: 'Fôl', desc: 'Gols que aguenta na Sobrevivência e vida na Briga.' },
   ];
   PJ.STAT_MAX = 15;
+  PJ.statDe = (s, id) => (s.bola && PJ.CHAR[id] && !PJ.CHAR[id].poder ? Object.assign({}, s, s.bola) : s);
 
   const C = (id, d) => Object.assign({ id }, d);
 
@@ -44,7 +49,7 @@
       nome: 'Curupira', curto: 'Curupira', de: 'do', com: 'com o', papel: '#7FBF5A', luz: '#E2F5CF',
       stats: [6, 6, 6, 8, 5, 3], poder: 'pevirado',
       verso: ['Quem seguir o Curupira', 'vai parar no lado errado:', 'o calcanhar vai na frente,', 'o dedão vem atrasado.', 'Ele chuta para um canto', 'e o gol sai pelo outro lado.'],
-      preco: 600, feito: { k: 'vitorias', n: 3, txt: 'Vença 3 pelejas em qualquer modo' },
+      preco: 600, feito: { k: 'vitorias', n: 3, txt: 'Vença 3 jogos em qualquer modo' },
     }),
     C('iara', {
       nome: 'Iara', curto: 'Iara', de: 'da', com: 'com a', papel: '#4FB3BF', luz: '#D2F4F5',

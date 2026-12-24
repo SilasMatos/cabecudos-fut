@@ -1,9 +1,8 @@
 /* ============================================================================
- * Cenários — oito arenas gravadas.
+ * Cenários em xilogravura — as oito arenas do folclore.
  *
- * O fundo de cada arena é impresso uma vez só, num canvas grande, com a chapa
- * "preta" na cor escura da própria arena. Assim ele fica atrás: preto puro e
- * borda de papel são só dos jogadores, da bola e das traves.
+ * O campo usa as imagens de img/campos (ver estadio.js). Estes desenhos entram
+ * no lugar delas quando a imagem não abre, e a mistura de cores serve a todos.
  * ========================================================================== */
 (function (PJ) {
   'use strict';
@@ -13,7 +12,12 @@
   const BOX = { x: -220, y: -80, w: 1720, h: 880 };
 
   const hex = (c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16));
-  const mix = (a, b, t) => { const p = hex(a), q = hex(b); return '#' + p.map((v, i) => Math.round(lerp(v, q[i], t)).toString(16).padStart(2, '0')).join(''); };
+  /* Mistura de duas cores; guarda o resultado, porque o campo pede as mesmas a cada quadro */
+  const misturas = new Map();
+  const mix = (a, b, t) => {
+    const k = a + b + t; let r = misturas.get(k); if (r) return r; const p = hex(a), q = hex(b); r = '#' + p.map((v, i) => Math.round(lerp(v, q[i], t)).toString(16).padStart(2, '0')).join('');
+    if (misturas.size > 4000) misturas.clear(); misturas.set(k, r); return r;
+  };
 
   /* ----------------------------------------------------- peças de paisagem -- */
 
@@ -268,50 +272,5 @@
     return out;
   }
 
-  /* Plateia: três fileiras de cabeçudos que balançam em tempos diferentes */
-  function plateia(id, esc) {
-    const a = PJ.ARENA[id], c = a.cor, n = 3, H = 120, filas = [], semente = id.split('').reduce((v, l) => (v * 31 + l.charCodeAt(0)) % 9973, 7);
-    const assombro = id === 'encruzilhada', bicho = id === 'mata';
-    for (let f = 0; f < n; f++) {
-      const g = new Print(BOX.w, H, esc, { ox: -BOX.x, oy: H - 6, seed: semente + f * 7 }), rng = g.rng;
-      const escuro = mix(c.meio, TINTA, 0.18 + f * 0.14); let placa = f > 0;
-      for (let x = BOX.x + f * 26; x < BOX.x + BOX.w; x += rng.range(58, 92)) {
-        const s = rng.range(0.82, 1.1), y = -22 - (n - 1 - f) * 15, r = 21 * s, cor = mix(rng.pick(['#C98A5B', '#8C5030', '#E0AE84', '#6B4230', c.apoio, c.sol]), escuro, 0.45 - f * 0.06);
-        const corpo = F([[x - 21 * s, 10, 1], [x - 19 * s, y + 22 * s], [x, y + 14 * s], [x + 19 * s, y + 22 * s], [x + 21 * s, 10, 1]]); g.corpo(corpo, mix(rng.pick([c.apoio, c.ceu, c.sol, '#D8362F', '#2B7F8E', '#F7C23E']), escuro, 0.42), 2.8, 0.8);
-        if (rng.chance(0.3)) for (const d of rng.chance(0.5) ? [-1, 1] : [1]) { g.t(x + d * 16 * s, y + 24 * s, x + d * 30 * s, y - 24 * s, 8, d * -5); }
-        const cab = assombro ? F([[x - r, y - 2], [x - r * 0.8, y - r], [x, y - r * 1.2], [x + r * 0.8, y - r], [x + r, y - 2], [x + r * 0.6, y + r * 0.7], [x - r * 0.6, y + r * 0.7]]) : E(x, y, r, r * 1.08); g.corpo(cab, assombro ? mix('#FFE9EF', escuro, 0.2) : cor, 3, 0.8);
-        if (assombro) { g.ink(E(x - 7 * s, y - 3, 5 * s, 6 * s)); g.ink(E(x + 8 * s, y - 3, 5 * s, 6 * s)); for (let i = -2; i < 3; i++) g.t(x + i * 4 * s, y + 8 * s, x + i * 4 * s, y + 14 * s, 1.8); }
-        else { g.ink(E(x - 6 * s, y - 2, 2.4 * s, 3 * s)); g.ink(E(x + 8 * s, y - 2, 2.4 * s, 3 * s)); if (rng.chance(0.55)) g.ink(E(x + 1, y + 10 * s, 5.4 * s, 4.4 * s)); else g.t(x - 7 * s, y + 8 * s, x + 9 * s, y + 8 * s, 3, 5); }
-        const q = rng.next();
-        if (assombro) continue;
-        if (bicho && q < 0.5) { for (const d of [-1, 1]) { const o = reta([[x + d * 6 * s, y - r * 0.85], [x + d * 20 * s, y - r * 1.65], [x + d * 17 * s, y - r * 0.5]]); g.corpo(o, cor, 2.6, 0.6); } }
-        else if (q < 0.34) { const h = F([[x - 34 * s, y - 13 * s], [x, y - 17 * s], [x + 34 * s, y - 13 * s], [x + 17 * s, y - 20 * s], [x + 13 * s, y - 36 * s], [x - 13 * s, y - 36 * s], [x - 17 * s, y - 20 * s]]); g.corpo(h, mix(rng.pick(['#F3CF6B', '#B4602B', c.sol]), escuro, 0.3), 2.8, 0.8); }
-        else if (q < 0.52) { const h = F([[x - r, y - 4, 1], [x - r * 0.9, y - r], [x, y - r * 1.36], [x + r * 0.9, y - r], [x + r, y - 4, 1], [x, y - 12 * s]]); g.ink(h); g.fill(h, escuro); }
-        else if (q < 0.575 && !placa) { // cartaz pintado à mão
-          placa = true; const b = ret(x - 37, y - 66, 74, 31); g.corpo(b, mix(c.sol, escuro, 0.12), 2.8, 0.8); g.t(x - 30, y - 36, x - 22, y, 4); g.t(x + 30, y - 36, x + 22, y, 4);
-          g.k.font = '900 23px "Londrina Solid", "Arial Black", sans-serif'; g.k.textAlign = 'center'; g.k.fillText(rng.pick(['GOL!', 'OXE!', 'EITA!', 'VAI!', 'ARRE!', 'BORA!']), x, y - 42);
-        } else if (q > 0.86) placa = false;
-      }
-      filas.push(g.finish({ tinta: mix(c.meio, TINTA, 0.55), sal: 0.01 }));
-    }
-    return { filas, x: BOX.x, w: BOX.w, h: H, base: H - 6 };
-  }
-
-  /* Trave: o fundo (rede) vai atrás dos jogadores; poste e travessão, na frente.
-   * Desenhada para o lado esquerdo; o direito é espelhado. */
-  function trave(esc) {
-    const w = 190, h = 270, op = { ox: 40, oy: 250 }, topo = -W.GH, gw = W.GW;
-    const t = new Print(w, h, esc, op);
-    const rede = F([[-30, 0, 1], [-14, topo - W.ROOF, 1], [gw, topo, 1], [gw, 0, 1]], { passo: 20, tremor: 0.4 });
-    t.c.globalAlpha = 0.34; t.fill(rede, PAPEL); t.c.globalAlpha = 1;
-    t.dentro(rede, () => { for (let i = -6; i < 18; i++) { const a = goiva(-60 + i * 17, 10, 20 + i * 17, -260, 2.6, -8, 0.5), b = goiva(-70 + i * 17, -260, 30 + i * 17, 10, 2.6, 8, 0.5); t.risco(a, PAPEL, 2.2); t.risco(b, PAPEL, 2.2); t.ink(a); t.ink(b); } });
-    t.t(-30, 2, -14, topo - W.ROOF, 7, 0, 0.5);
-    const f = new Print(w, h, esc, op);
-    const po = F([[gw - 6, 4, 1], [gw - 6, topo, 1], [gw + 6, topo, 1], [gw + 6, 4, 1]], { passo: 30, tremor: 0.4 }); f.corpo(po, PAPEL, 3.6, 1);
-    for (const y of [-26, -70, -116, -160]) f.t(gw - 6, y, gw + 6, y - 3, 5);
-    const tv = reta([[-20, topo - W.ROOF - 9], [gw + 4, topo - 7.5], [gw + 8, topo], [gw + 4, topo + 7.5], [-20, topo - W.ROOF + 7]], { passo: 22, tremor: 0.4 }); f.corpo(tv, PAPEL, 3.8, 1); for (const x of [4, 34, 64]) f.t(x, topo - W.ROOF * (1 - x / gw) - 8, x + 4, topo - W.ROOF * (1 - x / gw) + 7, 5);
-    return { tras: t.finish({ sal: 0.004, desvio: [0, 0] }), frente: f.finish({ sal: 0.012, halo: PAPEL, haloW: 1.6 }), ox: 40, oy: 250, w, h };
-  }
-
-  PJ.Scenery = { BOX, fundo, plateia, trave, sol, nuvem, bandeirinhas, mandacaru, raiosDeSol, arvoreSeca, casa, igreja, coqueiro, morro, mix, limpaCache: () => cacheFundo.clear() };
+  PJ.Scenery = { BOX, fundo, sol, nuvem, bandeirinhas, mandacaru, raiosDeSol, arvoreSeca, casa, igreja, coqueiro, morro, mix, limpaCache: () => cacheFundo.clear() };
 })(globalThis.PJ);

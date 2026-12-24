@@ -1,0 +1,11 @@
+# Só vai para a internet o que o jogo usa. O resto fica de fora, inclusive as
+# fotos pessoais de assets/. Criou uma pasta nova que o jogo carrega?
+# Acrescente uma linha com "!" e o nome dela.
+/*
+!index.html
+!vercel.json
+!css
+!js
+!img
+!som
+!fontes
