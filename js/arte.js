@@ -33,7 +33,7 @@
       im.onload = () => { const ok = () => { r.ok = true; fim(true); }; if (im.decode) im.decode().then(ok, ok); else ok(); };
       im.onerror = () => { r.erro = Date.now(); fim(false); };
     });
-    im.src = 'img/' + url; return r;
+    im.src = 'img/' + url + (url === 'rostos.webp' ? '?v=' + Object.keys(D.ROSTOS.id).length : ''); return r; // gente nova muda a folha: o navegador não pode usar a guardada
   }
   const temos = (url) => { const r = banco.get(url); return r && r.ok ? r.im : null; };
   const tira = (id) => `cabecas/${id}.webp`, campo = (id) => `campos/${id}.webp`;

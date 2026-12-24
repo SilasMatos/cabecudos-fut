@@ -69,6 +69,7 @@
         J('saep_joab', 'Joab Muse Return Padaria', 'Joab', [6, 8, 7, 5, 6, 8], 'Firme no corpo e no chute', { camisa: 4 }),
         J('saep_maumau', 'Maumau', 'Maumau', [8, 6, 7, 8, 5, 6], 'Sai na frente e não volta', { camisa: 3 }),
         J('saep_railan', 'Railan Pass', 'Railan', [6, 7, 6, 6, 9, 6], 'Bola com muito efeito', { camisa: 2 }),
+        J('saep_diegol', 'Diegol', 'Diegol', [7, 8, 7, 6, 6, 5], 'Faro de gol dentro da área', { camisa: 21 }),
       ]),
 
     T('fla', 'Flamengo', 'FLA', 'clube', ['#C8181E', '#121212', '#FFFFFF'], 'maracana',
