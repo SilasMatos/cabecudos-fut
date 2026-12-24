@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Peleja dos Cabeçudos</title>
+<meta name="claude:search" content="Peleja dos Cabeçudos é um jogo de futebol de cabeça, um contra um, para jogar no navegador. São doze personagens do folclore brasileiro com poderes próprios, oito modos contra a CPU, dois jogadores no mesmo teclado e partida online por convite. O visual imita xilogravura de cordel. Jogo de futebol 2D, head soccer, cabeçudos, Saci, Cuca, Curupira.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Futebol de cabeça, um contra um, com personagens do folclore brasileiro em xilogravura.">
+<meta name="theme-color" content="#F7C23E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23FFF8E7' stroke='%2317110E' stroke-width='3'/%3E%3Cpath d='M16 10l6 4.4-2.3 7h-7.4L10 14.4z' fill='%2317110E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/letras.css">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<main>
+  <div id="campo" hidden>
+    <canvas id="tela" role="img" aria-label="Campo de jogo"></canvas>
+    <div id="toque" hidden></div>
+    <div id="licao" hidden></div>
+    <div id="espera" hidden></div>
+    <p id="gire" hidden></p>
+    <button id="pausa" type="button" aria-label="Pausar"><svg viewBox="0 0 48 48" width="24" height="24" aria-hidden="true"><path d="M13 9h9v30h-9ZM27 9h9v30h-9Z"/></svg></button>
+    <button id="pula" class="bt papel" type="button" hidden>Pular</button>
+  </div>
+  <div id="telas"><p id="carga">Montando a feira…</p></div>
+</main>
+<div id="avisos" aria-live="polite"></div>
+<div id="voz" class="so-voz" aria-live="polite"></div>
+<noscript><p class="sem-js">Este jogo precisa de JavaScript ligado.</p></noscript>
+
+<!-- Simulação: não toca em DOM, roda até fora do navegador -->
+<script src="js/core.js"></script>
+<script src="js/inventory.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/arenas.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/player.js"></script>
+<script src="js/ball.js"></script>
+<script src="js/abilities.js"></script>
+<script src="js/pets.js"></script>
+<script src="js/hazards.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/match.js"></script>
+<script src="js/netcode.js"></script>
+<!-- Desenho -->
+<script src="js/woodcut.js"></script>
+<script src="js/portraits.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/critters.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/renderer.js"></script>
+<!-- Entrada, som, progresso e modos -->
+<script src="js/input.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/progression.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/replay.js"></script>
+<!-- Telas e laço principal -->
+<script src="js/menuart.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/tutorial.js"></script>
+<script src="js/multiplayer.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/app.js"></script>
+<script>PJ.App.inicia();</script>
+</body>
+</html>
