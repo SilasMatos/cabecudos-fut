@@ -46,7 +46,7 @@
     { id: 'guine', cat: 'ataque', nome: 'Galinha-d’angola', preco: 600, cd: [13, 11, 9], forca: [0.9, 1.1, 1.3], desc: 'Bota um ovo no caminho do rival. Pisou, escorregou.' },
     { id: 'tatu', cat: 'defesa', nome: 'Tatu-bola', preco: 800, cd: [18, 15, 12], forca: [1, 1, 1], desc: 'Enrola e salva a bola que ia entrar.' },
     { id: 'jegue', cat: 'defesa', nome: 'Jegue', preco: 750, cd: [17, 15, 13], forca: [2.4, 3.1, 3.8], desc: 'Empaca na frente do gol por uns segundos.' },
-    { id: 'vagalume', cat: 'recuperação', nome: 'Vaga-lume', preco: 650, cd: [9, 8.5, 8], forca: [10, 14, 18], desc: 'Enche um pedaço da sua barra de poder.' },
+    { id: 'vagalume', cat: 'recuperação', nome: 'Vaga-lume', preco: 650, cd: [9, 8.5, 8], forca: [10, 14, 18], desc: 'Enche um pedaço da sua barra de poder. Só ajuda quem é do folclore.' },
     { id: 'beijaflor', cat: 'recuperação', nome: 'Beija-flor', preco: 650, cd: [12, 10, 8], forca: [8, 12, 16], desc: 'Tira feitiço e tontura. Na Briga, devolve vida.' },
   ];
   PJ.PET = {};

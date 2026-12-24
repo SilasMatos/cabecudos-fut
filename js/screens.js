@@ -15,6 +15,8 @@
   const doFolclore = (id) => [id, S.d.vistos.folc, 'vaqueiro'].find((x) => PJ.CHAR[x] && PJ.CHAR[x].poder && S.tem(x));
   /* Vai buscando as imagens do próximo jogo enquanto a pessoa escolhe */
   const adianta = (id, c) => { try { PJ.App.adianta(id, c); } catch (e) { /* corrida de versão antiga: a tela conserta */ } };
+  /* Só o treino e a Encantaria pedem poder; nos outros modos joga quem a pessoa quiser */
+  const PEDE_PODER = new Set(['treino', 'encanto']), quemJoga = (modo, id) => (!PEDE_PODER.has(modo) && PJ.CHAR[id] && S.tem(id) ? id : doFolclore(id));
   const lembraChar = (id) => { S.d.ultimo.char = id; if (PJ.CHAR[id].poder) S.d.vistos.folc = id; };
 
   /* ----------------------------------------------------------------- início --- */
@@ -145,7 +147,7 @@
     return anda ? h('div.passo', null, seta(-1, 'anterior'), h('button.nome', { type: 'button', 'data-k': k, 'aria-label': `${rot}: ${txt}. Ver a lista`, onclick: async () => { som('clique'); const x = await abreLista(); if (x) anda(0, x); } }, miolo), seta(1, 'próximo')) : h('div.passo.fixo', null, h('div.nome', null, miolo));
   }
   function lado(rot, tId, char, muda, vira, vivos, entra, contra) {
-    const T = PJ.TIME[tId], C = PJ.CHAR[char], b = figura(char, { vira, enc: 0, itens: [] }), ids = pessoasDe(tId), times = PJ.TIMES.map((t) => t.id), volta = (l, x, d) => l[(l.indexOf(x) + d + l.length) % l.length]; vivos.push(b); if (entra) b.chuta();
+    const T = PJ.TIME[tId], C = PJ.CHAR[char], b = figura(char, { vira, enc: 0, itens: vira ? [] : S.itensDe(char) }), ids = pessoasDe(tId), times = PJ.TIMES.map((t) => t.id), volta = (l, x, d) => l[(l.indexOf(x) + d + l.length) % l.length]; vivos.push(b); if (entra) b.chuta();
     const novoTime = (d, x) => { const n = x || volta(times, tId, d); if (n !== tId) muda.time(n, pessoasDe(n)[0]); }, novaPessoa = (d, x) => { const n = x || volta(ids, char, d); if (n !== char) muda.char(n); };
     return h('section.lado' + (vira ? '.visita' : '.casa'), { 'aria-label': rot, style: A.tinta(tId, contra) }, h('div.dados', null, h('div.cabeco', null, A.escudo(tId, 52), passo(rot, 'time' + rot, T.nome, null, () => escolheTime(vira ? 'Contra qual time?' : 'Qual é o seu time?', { valor: tId }), muda.time ? novoTime : null)),
       passo(`${rot}, quem joga`, 'char' + rot, C.curto, C.funcao ? C.funcao.split(':')[0] : null, () => escolheNoTime(tId, char), muda.char && ids.length > 1 ? novaPessoa : null), atribs(char, true)), h('div.pe' + (entra ? '.entra' : ''), null, C.camisa ? h('b.numero', { 'aria-hidden': 'true' }, C.camisa) : null, b.el));
@@ -181,16 +183,16 @@
   const PAGA = { torneio: 1, copa: 1, liga: 1 }; // corridas que começam e terminam de propósito
   Telas.modo = (arg) => {
     const id = arg.id, m = M[id]; if (!m || !m.nova) return Telas.modos({}); if (id === 'raiz') return telaRaiz(arg); if (id === 'taca') return telaTaca(arg);
-    const avulso = id === 'amistoso' || id === 'dois', salva = S.d.corridas[id], c = arg.c || salva || (PAGA[id] ? null : m.nova(avulso ? S.d.ultimo.char : doFolclore(S.d.ultimo.char), S.d.vistos['cfg-' + id] || null)); arg.c = c; if (c) adianta(id, c);
+    const avulso = id === 'amistoso' || id === 'dois', salva = S.d.corridas[id], c = arg.c || salva || (PAGA[id] ? null : m.nova(quemJoga(id, S.d.ultimo.char), S.d.vistos['cfg-' + id] || null)); arg.c = c; if (c) adianta(id, c);
     const guarda = () => { S.d.corridas[id] = c; S.d.vistos.corrida = id; S.grava(); };
     const joga = () => { if (avulso) S.d.vistos['cfg-' + id] = { char: c.char, rival: c.rival, arena: c.arena, nivel: c.nivel, regra: c.regra, semPoder: c.semPoder }; else { guarda(); lembraChar(c.char); } S.grava(); PJ.App.joga(id, c); };
-    const troca = async () => { const x = await escolheChar('Quem vai jogar?', { valor: c.char, folclore: true }); if (!x) return; const zera = id === 'briga' || id === 'sobrevive'; if (zera) { arg.c = m.nova(x); delete S.d.corridas[id]; } else { c.char = x; if (salva) guarda(); } lembraChar(x); S.grava(); refaz(); };
+    const troca = async () => { const x = await escolheChar('Quem vai jogar?', { valor: c.char, folclore: PEDE_PODER.has(id) }); if (!x) return; const zera = id === 'briga' || id === 'sobrevive'; if (zera) { arg.c = m.nova(x); delete S.d.corridas[id]; } else { c.char = x; if (salva) guarda(); } lembraChar(x); S.grava(); refaz(); };
     const ir = (txt) => h('div.linha.acao', null, bt(txt, joga, 'amarelo', { 'data-foco': true, 'data-k': 'ir', cls: 'enorme' })), corpo = [];
 
     if (PAGA[id] && !c) { // ainda não começou
-      const char = arg.char || doFolclore(S.d.ultimo.char), custo = m.entrada || 0, serie = id === 'liga' ? S.d.liga : null;
+      const char = arg.char || quemJoga(id, S.d.ultimo.char), custo = m.entrada || 0, serie = id === 'liga' ? S.d.liga : null;
       const comeca = () => { if (custo && !S.paga(custo)) { som('nega'); avisa(`Faltam ${num(custo - S.d.contos)} contos para a inscrição`, null, 'Jogue o Futebol Raiz ou o Arcade para juntar.'); return; } lembraChar(char); arg.c = m.nova(char); S.d.corridas[id] = arg.c; S.grava(); refaz(); };
-      corpo.push(h('div.folha', null, h('h2', null, id === 'liga' ? `Temporada ${serie.temporada}, Série ${M.liga.SERIES[serie.serie]}` : 'Inscrição'), h('p', null, 'Quem você escolher joga a competição inteira.'), meuBoneco(char, async () => { const x = await escolheChar('Quem vai jogar?', { valor: char, folclore: true }); if (x) { arg.char = x; refaz(); } }),
+      corpo.push(h('div.folha', null, h('h2', null, id === 'liga' ? `Temporada ${serie.temporada}, Série ${M.liga.SERIES[serie.serie]}` : 'Inscrição'), h('p', null, 'Quem você escolher joga a competição inteira.'), meuBoneco(char, async () => { const x = await escolheChar('Quem vai jogar?', { valor: char }); if (x) { arg.char = x; refaz(); } }),
         h('div.linha', null, bt(custo ? [`Entrar por ${custo} contos`] : 'Começar a temporada', comeca, 'amarelo', { 'data-foco': true, 'data-k': 'ir', cls: 'enorme' }))));
       if (serie && serie.hist.length) corpo.push(h('div.folha', null, h('h2', null, 'Temporadas passadas'), h('ul.lista', null, serie.hist.slice(0, 6).map((x) => h('li', null, `${x.t}ª: ${x.pos}º na Série ${M.liga.SERIES[x.s]}, ${x.p} pontos com ${PJ.nomeDe(x.c)}`)))));
     } else if (avulso) { const [monta, teclas] = telaAvulso(id, c, arg); corpo.push(monta, h('div.barra-jogo', null, bt('Entrar em campo', joga, 'amarelo', { 'data-foco': true, 'data-k': 'ir', cls: 'enorme' })), teclas); }
@@ -199,9 +201,10 @@
       const p = m.proxima(c), pronto = id === 'encanto' && S.encantado(c.char);
       if (pronto) corpo.push(h('div.folha', null, h('h2', null, `${PJ.nomeDe(c.char, 1)} já despertou`), h('p', null, 'Escolha outra pessoa do folclore para fazer as provas.'), meuBoneco(c.char, troca)));
       else corpo.push(cartaRival(p), h('div.linha.acao', null, bt(id === 'arcade' && c.etapa ? 'Seguir viagem' : 'Entrar em campo', joga, 'amarelo', { 'data-foco': true, 'data-k': 'ir', cls: 'enorme' }), meuBoneco(c.char, PAGA[id] ? null : troca)));
+      if (!PJ.CHAR[c.char].poder) corpo.push(h('p.miudo', null, h('b', null, 'Sem poderes. '), 'Com gente de time em campo, ninguém usa poder. Treino, equipamento e mascote valem.'));
       corpo.push(...andamento(id, m, c));
     }
-    return h('section.tela.t-modo', { 'data-quem': c ? c.char : arg.char || doFolclore(S.d.ultimo.char) }, topo(m.nome), h('div.duas', null, h('aside.capa', null, A.capa(id, 300), h('p', null, m.txt), m.regras && m.regras.length ? h('ul.regras', null, m.regras.map((r) => h('li', null, r))) : null, PAGA[id] && c ? largar(id, arg, 'A corrida atual some e a inscrição não volta.') : null), h('div.corpo', null, corpo)));
+    return h('section.tela.t-modo', { 'data-quem': c ? c.char : arg.char || quemJoga(id, S.d.ultimo.char) }, topo(m.nome), h('div.duas', null, h('aside.capa', null, A.capa(id, 300), h('p', null, m.txt), m.regras && m.regras.length ? h('ul.regras', null, m.regras.map((r) => h('li', null, r))) : null, PAGA[id] && c ? largar(id, arg, 'A corrida atual some e a inscrição não volta.') : null), h('div.corpo', null, corpo)));
   };
 
   /* Amistoso e dois jogadores: qualquer pessoa, qualquer campo, com ou sem poder */
@@ -248,7 +251,7 @@
   function cenaTime(T, id) {
     const C = PJ.CHAR[id], ar = PJ.ARENA[T.arena];
     return [C.camisa ? h('b.numero', { 'aria-hidden': 'true' }, C.camisa) : null, h('div.ficha-esq', null, h('p.do-time', null, A.escudo(T.id, 40), T.nome), h('h2', { style: { '--n': C.curto.length } }, C.curto), h('p', null, C.funcao ? `${C.funcao}.` : ''), h('p.miudo', null, `Casa: ${ar.nome}. ${ar.nota}`),
-      h('div.linha', null, bt(`Jogar com ${C.curto}`, () => vai('modo', { id: 'raiz', c: M.raiz.nova(id) }), 'amarelo', { 'data-k': 'usar' }), bt('Levar para a Copa', () => { const c = S.d.corridas.taca; if (c && c.time === T.id) M.taca.escala(c, id); S.lembra({ time: T.id, char: id }); vai('modo', { id: 'taca' }); }, 'papel', { 'data-k': 'levar' }))), atribs(id, true)].filter(Boolean);
+      h('div.linha', null, bt(`Jogar com ${C.curto}`, () => vai('modo', { id: 'raiz', c: M.raiz.nova(id) }), 'amarelo', { 'data-k': 'usar' }), bt('Levar para a Copa', () => { const c = S.d.corridas.taca; if (c && c.time === T.id) M.taca.escala(c, id); S.lembra({ time: T.id, char: id }); vai('modo', { id: 'taca' }); }, 'papel', { 'data-k': 'levar' }), bt('Equipar', () => vai('barraca', { char: id, aba: 'itens' }), 'papel', { 'data-k': 'equipar' }))), atribs(id, true)].filter(Boolean);
   }
   function cenaFolclore(id) {
     const C = PJ.CHAR[id], d = PJ.Abilities.defs[C.poder], tem = S.tem(id), enc = S.vaiEncantado(id), pg = S.progresso(id), st = PJ.sumStats(id, S.d.treino[id], S.itensDe(id), enc);
@@ -260,26 +263,26 @@
 
   /* ---------------------------------------------------------------- barraca --- */
   Telas.barraca = (arg) => {
-    const aba = arg.aba || 'treino', char = arg.char = doFolclore(arg.char || S.d.ultimo.char); arg.aba = aba;
+    const aba = arg.aba || 'treino', char = arg.char = quemJoga('barraca', arg.char || S.d.futebol.char); arg.aba = aba;
     const guias = abas('Barraca', [['treino', 'Treino'], ['itens', 'Equipamento'], ['pets', 'Mascotes']], aba, (k) => { arg.aba = k; refaz(); });
     const falta = (n) => { som('nega'); avisa(`Faltam ${num(n - S.d.contos)} contos`); }, feito = () => { som('compra'); PJ.App.confere(); refaz(); };
     const preco = (v, k, rot, f, antes) => h('button.bt.preco' + (S.d.contos >= v ? '' : '.falta'), { type: 'button', 'data-k': k, 'aria-label': `${rot} por ${v} contos`, onclick: f }, antes || null, contos(v, 22));
-    const quem = meuBoneco(char, async () => { const x = await escolheChar('De quem é a compra?', { valor: char, folclore: true }); if (x) { arg.char = x; refaz(); } }, aba === 'treino' ? 'Treinando' : 'Vestindo'); let corpo;
+    const quem = meuBoneco(char, async () => { const x = await escolheChar('Quem você quer arrumar?', { valor: char }); if (x) { arg.char = x; refaz(); } }, aba === 'treino' ? 'Treinando' : 'Vestindo'); let corpo;
     if (aba === 'treino') {
       const bs = PJ.baseStats(char), st = PJ.sumStats(char, S.d.treino[char], S.itensDe(char), S.vaiEncantado(char));
-      corpo = [quem, h('div.treinos', null, PJ.STATS.map((s) => { const c = S.custoTreino(char, s.id), n = S.nivelTreino(char, s.id); return h('div.treino', null, h('div', null, barra(s, st[s.id], bs[s.id]), h('p.miudo', null, `${s.desc} Treino ${n} de 5.`)), c == null ? h('span.usando', null, 'No máximo') : preco(c, 't' + s.id, `Treinar ${s.nome}`, () => (S.treina(char, s.id) ? feito() : falta(c)), '+1')); }))];
+      corpo = [quem, h('div.treinos', null, PJ.STATS.map((s0) => { const s = s0.bola && !PJ.CHAR[char].poder ? Object.assign({}, s0, s0.bola) : s0, c = S.custoTreino(char, s.id), n = S.nivelTreino(char, s.id); return h('div.treino', null, h('div', null, barra(s, st[s.id], bs[s.id]), h('p.miudo', null, `${s.desc} Treino ${n} de 5.`)), c == null ? h('span.usando', null, 'No máximo') : preco(c, 't' + s.id, `Treinar ${s.nome}`, () => (S.treina(char, s.id) ? feito() : falta(c)), '+1')); }))];
     } else if (aba === 'itens') {
       const veste = S.itensDe(char);
       corpo = [quem, PJ.SLOTS.map((sl) => h('section', null, h('h2', null, sl.nome), h('div.prateleira', null, PJ.ITEMS.filter((i) => i.slot === sl.id).map((i) => { const meu = S.d.itens[i.id], on = veste.includes(i.id); return h('div.produto' + (on ? '.on' : ''), null, A.item(i.id, 92), h('b', null, i.nome), h('span.miudo', null, PJ.itemTexto(i)), meu ? bt(on ? 'Tirar' : 'Vestir', () => { S.veste(char, i.id); refaz(); }, on ? 'papel' : 'tinta', { 'data-k': 'i' + i.id, 'aria-label': `${on ? 'Tirar' : 'Vestir'} ${i.nome}` }) : preco(i.preco, 'i' + i.id, `Comprar ${i.nome}`, () => { if (S.compraItem(i.id)) { S.veste(char, i.id); feito(); } else falta(i.preco); })); }))))];
     } else {
-      corpo = [h('p', null, 'Um mascote por jogo. Ele entra em campo com qualquer pessoa do folclore.'), h('div.prateleira.larga', null, PJ.PETS.map((p) => {
+      corpo = [h('p', null, 'Um mascote por jogo. Ele acompanha quem você escolher, de time ou do folclore.'), h('div.prateleira.larga', null, PJ.PETS.map((p) => {
         const n = S.d.pets[p.id] || 0, on = S.d.pet === p.id, ev = n && n < 3 ? PJ.PET_EVOLUI[n - 1] : 0;
         return h('div.produto' + (on ? '.on' : ''), null, A.pet(p.id, Math.max(0, n - 1), 120), h('b', null, p.nome), h('span.etiqueta', null, maiuscula(p.cat)), h('span.miudo', null, p.desc), n ? h('span.estagio', { role: 'img', 'aria-label': `Estágio ${n} de 3` }, [1, 2, 3].map((k) => h('i' + (k <= n ? '.on' : '')))) : null,
           n ? bt(on ? 'Deixar em casa' : 'Levar', () => { S.levaPet(p.id); refaz(); }, on ? 'papel' : 'tinta', { 'data-k': 'p' + p.id, 'aria-pressed': on ? 'true' : 'false' }) : preco(p.preco, 'p' + p.id, `Comprar ${p.nome}`, () => (S.compraPet(p.id) ? feito() : falta(p.preco))),
           ev ? preco(ev, 'e' + p.id, `Evoluir ${p.nome}`, () => (S.evoluiPet(p.id) ? feito() : falta(ev)), 'Evoluir') : null);
       }))];
     }
-    return h('section.tela.t-barraca', { 'data-quem': char }, topo('Barraca'), h('p.recado', null, 'Treino, equipamento e mascote valem nos modos do folclore. Nos jogos de time, todo mundo entra só com a bola.'), guias, h('div.balcao', { role: 'tabpanel' }, corpo));
+    return h('section.tela.t-barraca', { 'data-quem': char }, topo('Barraca'), h('p.recado', null, 'Vale para todo mundo no Amistoso, no Arcade, na Liga e nos outros modos do folclore. No Futebol Raiz e na Copa dos Times o equipamento aparece, mas não muda os atributos.'), guias, h('div.balcao', { role: 'tabpanel' }, corpo));
   };
 
   /* --------------------------------------------------------------- façanhas --- */

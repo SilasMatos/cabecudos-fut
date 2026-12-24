@@ -53,9 +53,9 @@
   const M = {};
 
   /* ================================================================ futebol ===
-   * Futebol Raiz e Copa dos Times: só na bola. Ninguém leva poder, equipamento,
-   * mascote, treino nem encanto; vale a ficha de quem está em campo. */
-  const limpo = (char) => ({ char, itens: [], enc: false, pet: null });
+   * Futebol Raiz e Copa dos Times: só na bola. Ninguém leva poder, mascote,
+   * treino nem encanto. O equipamento aparece no corpo, mas vale a ficha limpa. */
+  const limpo = (char) => ({ char, itens: S.itensDe(char), stats: PJ.baseStats(char), enc: false, pet: null });
   const nivelDe = (c) => PJ.NIVEIS.find((x) => x.id === c.nivel) || PJ.NIVEIS[1];
   const nomeTime = (id) => PJ.TIME[id].nome;
   /* Quem a pessoa pode escalar: o time inteiro; do folclore, só quem já entrou no elenco */
@@ -395,7 +395,7 @@
     nova: (char, o) => Object.assign({ modo: 'amistoso', char, rival: 'rendeira', arena: 'maracana', nivel: S.d.ajustes.nivel, regra: 'normal', semPoder: false }, o),
     proxima(c) {
       const n = nivelDe(c), sem = naBola(c), t = { c: c.rival, e: n.id === 'bruto' && !sem ? 1 : 0 };
-      return { rival: t, titulo: `Amistoso ${n.nome.toLowerCase()}`, mult: n.mult, cfg: cfg('amistoso', S.jogador(c.char, sem ? { pet: null } : null), cpu(t, n.lvl, PJ.NIVEIS.indexOf(n)), avulso(c, sem, 'Amistoso')) };
+      return { rival: t, titulo: `Amistoso ${n.nome.toLowerCase()}`, mult: n.mult, cfg: cfg('amistoso', S.jogador(c.char, c.semPoder ? { pet: null } : null), cpu(t, n.lvl, PJ.NIVEIS.indexOf(n)), avulso(c, sem, 'Amistoso')) };
     },
     aplica: (c, m) => ({ titulo: venceu(m) ? 'Vitória' : 'Derrota', texto: '', fim: true, denovo: true }),
     estado: () => 'Contra a CPU',
